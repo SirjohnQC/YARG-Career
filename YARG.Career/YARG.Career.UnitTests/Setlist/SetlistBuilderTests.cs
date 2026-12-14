@@ -116,6 +116,8 @@ namespace YARG.Career.UnitTests.Setlist
             Assert.Throws<FormatException>(() => TierDefinition.ParseList("{nope"));
         }
 
+        private static int IndexOf(List<ScoredSong> songs, string hash) => songs.FindIndex(x => x.Hash == hash);
+
         [Test]
         public void ReplaceMissing_SwapsUnpassedSongFromSameBucket_LeavesPassedSongAlone()
         {
@@ -138,10 +140,68 @@ namespace YARG.Career.UnitTests.Setlist
             Assert.That(tier.Songs.Any(s => s.SongHash == missingUnpassed), Is.False);
             Assert.That(tier.Songs.Count, Is.EqualTo(4));
             Assert.That(tier.Songs.Select(s => s.DifficultyScore), Is.Ordered);
-            var bucketSize = 60 / 8;
-            var idx = songs.FindIndex(s => s.Hash == tier.Songs[1].SongHash);
-            Assert.That(idx / bucketSize == 2 || idx >= 2 * 60 / 8 && idx < 3 * 60 / 8, Is.True);
+            // Tier index 2 of 8 over 60 songs: bucket is [60*2/8, 60*3/8) = [15, 22).
+            Assert.That(tier.Songs.Concat(new[] { tier.Encore }).All(s => IndexOf(songs, s.SongHash) >= 15 && IndexOf(songs, s.SongHash) < 22), Is.True);
             Assert.That(All(save.Tiers).Select(s => s.SongHash).Distinct().Count(), Is.EqualTo(40));
+        }
+        [Test]
+        public void ReplaceMissing_MissingEncore_IsReplacedFromSameBucket()
+        {
+            var songs = Songs(60);
+            var save = new CareerSave { Seed = 4 };
+            save.Tiers = SetlistBuilder.Build(songs, Defs(), save.Seed);
+            var tier = save.Tiers[5]; // bucket [37, 45)
+            string oldEncore = tier.Encore.SongHash;
+            var lib = new HashSet<string>(songs.Select(s => s.Hash));
+            lib.Remove(oldEncore);
+
+            int replaced = SetlistBuilder.ReplaceMissing(save, lib, songs);
+
+            Assert.That(replaced, Is.EqualTo(1));
+            Assert.That(tier.Encore.SongHash, Is.Not.EqualTo(oldEncore));
+            int idx = IndexOf(songs, tier.Encore.SongHash);
+            Assert.That(idx, Is.InRange(37, 44));
+            Assert.That(All(save.Tiers).Select(s => s.SongHash).Distinct().Count(), Is.EqualTo(40));
+        }
+
+        [Test]
+        public void ReplaceMissing_NoCandidate_LeavesSongAndCountsZero()
+        {
+            var songs = Songs(60);
+            var save = new CareerSave { Seed = 4 };
+            save.Tiers = SetlistBuilder.Build(songs, Defs(), save.Seed);
+            var used = All(save.Tiers).Select(s => s.SongHash).ToHashSet();
+            var eligible = songs.Where(s => used.Contains(s.Hash)).ToList(); // every library song is already in use
+            string missing = save.Tiers[1].Songs[2].SongHash;
+            var lib = new HashSet<string>(used);
+            lib.Remove(missing);
+
+            int replaced = SetlistBuilder.ReplaceMissing(save, lib, eligible);
+
+            Assert.That(replaced, Is.EqualTo(0));
+            Assert.That(save.Tiers[1].Songs.Any(s => s.SongHash == missing), Is.True);
+        }
+
+        [Test]
+        public void ReplaceMissing_CandidateNotInLibrary_IsSkipped()
+        {
+            var songs = Songs(60);
+            var save = new CareerSave { Seed = 4 };
+            save.Tiers = SetlistBuilder.Build(songs, Defs(), save.Seed);
+            var tier = save.Tiers[2]; // bucket [15, 22): 5 used, 2 unused
+            var used = All(save.Tiers).Select(s => s.SongHash).ToHashSet();
+            var unused = songs.GetRange(15, 7).Select(s => s.Hash).Where(h => !used.Contains(h)).ToList();
+            Assert.That(unused.Count, Is.EqualTo(2));
+            string missing = tier.Songs[0].SongHash;
+            var lib = new HashSet<string>(songs.Select(s => s.Hash));
+            lib.Remove(missing);
+            lib.Remove(unused[0]); // not installed, must be skipped
+
+            int replaced = SetlistBuilder.ReplaceMissing(save, lib, songs);
+
+            Assert.That(replaced, Is.EqualTo(1));
+            Assert.That(tier.Songs.Any(s => s.SongHash == unused[1]), Is.True);
+            Assert.That(tier.Songs.Any(s => s.SongHash == unused[0]), Is.False);
         }
     }
 }
