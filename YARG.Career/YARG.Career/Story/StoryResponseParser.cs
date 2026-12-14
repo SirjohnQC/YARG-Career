@@ -8,9 +8,6 @@ namespace YARG.Career.Story
 {
     public static class StoryResponseParser
     {
-        private const int SongReactionLimit = 400;
-        private const int DefaultLimit = 1200;
-
         public static bool TryParse(string json, StoryBeatKind kind, out StoryBeatResult r)
         {
             r = null;
@@ -42,7 +39,7 @@ namespace YARG.Career.Story
             {
                 return false;
             }
-            text = Truncate(text, kind == StoryBeatKind.SongReaction ? SongReactionLimit : DefaultLimit);
+            text = Truncate(text, kind == StoryBeatKind.SongReaction ? StoryLimits.SongReactionText : StoryLimits.DefaultText);
 
             var result = new StoryBeatResult { Text = text };
 
@@ -59,23 +56,28 @@ namespace YARG.Career.Story
                     {
                         continue;
                     }
-                    string name = Str(co["name"]);
-                    if (string.IsNullOrWhiteSpace(name))
+                    string name = StoryLimits.Clean(Str(co["name"]), StoryLimits.CastName);
+                    if (name == null)
                     {
                         continue;
                     }
+                    if (result.NewCast.Count >= StoryLimits.MaxCast)
+                    {
+                        break;
+                    }
                     result.NewCast.Add(new CastMember
                     {
-                        Name = name.Trim(),
-                        Role = Str(co["role"]) ?? "",
-                        Description = Str(co["description"]) ?? "",
+                        Name = name,
+                        Role = StoryLimits.Clean(Str(co["role"]), StoryLimits.CastRole) ?? "",
+                        Description = StoryLimits.Clean(Str(co["description"]), StoryLimits.CastDescription) ?? "",
                     });
                 }
             }
 
             if (kind == StoryBeatKind.TierOutro)
             {
-                result.NewSummary = Str(obj["summary"]);
+                string summary = Str(obj["summary"]);
+                result.NewSummary = string.IsNullOrWhiteSpace(summary) ? null : Truncate(summary.Trim(), StoryLimits.Summary);
             }
 
             if (kind == StoryBeatKind.CareerIntro)
@@ -106,9 +108,19 @@ namespace YARG.Career.Story
                 {
                     return null;
                 }
-                members[p.Name] = v;
+                string key = StoryLimits.Clean(p.Name, StoryLimits.MemberField);
+                v = StoryLimits.Clean(v, StoryLimits.MemberField);
+                if (key == null || v == null)
+                {
+                    continue;
+                }
+                if (members.Count >= StoryLimits.MaxMembers)
+                {
+                    break;
+                }
+                members[key] = v;
             }
-            return new BandSheet { Origin = Str(bo["origin"]) ?? "", Members = members };
+            return new BandSheet { Origin = StoryLimits.Clean(Str(bo["origin"]), StoryLimits.BandOrigin) ?? "", Members = members };
         }
 
         private static string Truncate(string text, int limit)

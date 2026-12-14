@@ -21,13 +21,23 @@ namespace YARG.Career.Story
             {
                 foreach (var c in r.NewCast)
                 {
-                    if (c == null || string.IsNullOrWhiteSpace(c.Name))
+                    string name = c == null ? null : StoryLimits.Clean(c.Name, StoryLimits.CastName);
+                    if (name == null)
                     {
                         continue;
                     }
-                    if (!story.Cast.Any(e => string.Equals(e.Name, c.Name, StringComparison.OrdinalIgnoreCase)))
+                    if (story.Cast.Count >= StoryLimits.MaxCast)
                     {
-                        story.Cast.Add(c);
+                        break;
+                    }
+                    if (!story.Cast.Any(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        story.Cast.Add(new CastMember
+                        {
+                            Name = name,
+                            Role = StoryLimits.Clean(c.Role, StoryLimits.CastRole) ?? "",
+                            Description = StoryLimits.Clean(c.Description, StoryLimits.CastDescription) ?? "",
+                        });
                     }
                 }
             }
@@ -36,9 +46,13 @@ namespace YARG.Career.Story
             {
                 story.Band = r.Band;
             }
-            if (req.Kind == StoryBeatKind.TierOutro && r.NewSummary != null)
+            if (req.Kind == StoryBeatKind.TierOutro)
             {
-                story.Summary = r.NewSummary;
+                string summary = StoryLimits.Clean(r.NewSummary, StoryLimits.Summary);
+                if (summary != null)
+                {
+                    story.Summary = summary;
+                }
             }
         }
     }

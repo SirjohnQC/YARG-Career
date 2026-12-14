@@ -38,5 +38,36 @@ namespace YARG.Career.UnitTests.Story
             StoryMemoryApplier.Apply(save, new StoryRequest { Kind = StoryBeatKind.CareerIntro }, r);
             Assert.That(save.Story.Band.Origin, Is.EqualTo("o"));
         }
+
+        [Test]
+        public void Apply_BlankSummary_KeepsExisting()
+        {
+            var save = new CareerSave();
+            save.Story.Summary = "old";
+            StoryMemoryApplier.Apply(save, new StoryRequest { Kind = StoryBeatKind.TierOutro },
+                new StoryBeatResult { Text = "t", NewSummary = "   " });
+            Assert.That(save.Story.Summary, Is.EqualTo("old"));
+        }
+
+        [Test]
+        public void Apply_CastCapKeepsExistingFirst()
+        {
+            var save = new CareerSave();
+            for (int i = 0; i < 7; i++)
+            {
+                save.Story.Cast.Add(new CastMember { Name = "E" + i });
+            }
+            var r = new StoryBeatResult
+            {
+                Text = "t",
+                NewCast = new List<CastMember>
+                {
+                    new CastMember { Name = "A" }, new CastMember { Name = "B" }, new CastMember { Name = "   " },
+                },
+            };
+            StoryMemoryApplier.Apply(save, new StoryRequest { Kind = StoryBeatKind.TierIntro }, r);
+            Assert.That(save.Story.Cast, Has.Count.EqualTo(StoryLimits.MaxCast));
+            Assert.That(save.Story.Cast[7].Name, Is.EqualTo("A"));
+        }
     }
 }

@@ -78,5 +78,52 @@ namespace YARG.Career.UnitTests.Story
             StoryResponseParser.TryParse("{\"text\":\"a\",\"band\":{\"origin\":\"o\",\"members\":{\"g\":1}}}", StoryBeatKind.CareerIntro, out r);
             Assert.That(r.Band, Is.Null);
         }
+
+        [Test]
+        public void Parse_BlankSummary_IsNull()
+        {
+            StoryResponseParser.TryParse("{\"text\":\"a\",\"summary\":\"   \"}", StoryBeatKind.TierOutro, out var r);
+            Assert.That(r.NewSummary, Is.Null);
+        }
+
+        [Test]
+        public void Parse_HugeSummary_CappedAndTrimmed()
+        {
+            StoryResponseParser.TryParse("{\"text\":\"a\",\"summary\":\"  " + new string('s', 3000) + "\"}", StoryBeatKind.TierOutro, out var r);
+            Assert.That(r.NewSummary.Length, Is.EqualTo(StoryLimits.Summary));
+        }
+
+        [Test]
+        public void Parse_CastCapsAndFieldLengths()
+        {
+            var sb = new System.Text.StringBuilder("{\"text\":\"a\",\"newCast\":[");
+            for (int i = 0; i < 12; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append("{\"name\":\"N" + i + new string('x', 100) + "\",\"role\":\"" + new string('r', 100) + "\",\"description\":\"" + new string('d', 500) + "\"}");
+            }
+            sb.Append("]}");
+            StoryResponseParser.TryParse(sb.ToString(), StoryBeatKind.TierIntro, out var r);
+            Assert.That(r.NewCast, Has.Count.EqualTo(StoryLimits.MaxCast));
+            Assert.That(r.NewCast[0].Name.Length, Is.EqualTo(StoryLimits.CastName));
+            Assert.That(r.NewCast[0].Role.Length, Is.EqualTo(StoryLimits.CastRole));
+            Assert.That(r.NewCast[0].Description.Length, Is.EqualTo(StoryLimits.CastDescription));
+        }
+
+        [Test]
+        public void Parse_BandCaps()
+        {
+            var sb = new System.Text.StringBuilder("{\"text\":\"a\",\"band\":{\"origin\":\"" + new string('o', 300) + "\",\"members\":{");
+            for (int i = 0; i < 10; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append("\"role" + i + "\":\"" + new string('n', 100) + "\"");
+            }
+            sb.Append("}}}");
+            StoryResponseParser.TryParse(sb.ToString(), StoryBeatKind.CareerIntro, out var r);
+            Assert.That(r.Band.Origin.Length, Is.EqualTo(StoryLimits.BandOrigin));
+            Assert.That(r.Band.Members, Has.Count.EqualTo(StoryLimits.MaxMembers));
+            Assert.That(r.Band.Members["role0"].Length, Is.EqualTo(StoryLimits.MemberField));
+        }
     }
 }
