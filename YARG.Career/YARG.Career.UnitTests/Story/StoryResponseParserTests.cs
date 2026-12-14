@@ -1,0 +1,82 @@
+using NUnit.Framework;
+using YARG.Career.Model;
+using YARG.Career.Story;
+
+namespace YARG.Career.UnitTests.Story
+{
+    public class StoryResponseParserTests
+    {
+        [Test]
+        public void Parse_Valid_ReturnsText()
+        {
+            var ok = StoryResponseParser.TryParse(
+                "{\"text\":\"Hello band.\",\"newCast\":[{\"name\":\"Bob\",\"role\":\"manager\",\"description\":\"d\"},{\"role\":\"x\"}]}",
+                StoryBeatKind.TierIntro, out var r);
+            Assert.That(ok, Is.True);
+            Assert.That(r.Text, Is.EqualTo("Hello band."));
+            Assert.That(r.NewCast, Has.Count.EqualTo(1));
+            Assert.That(r.NewCast[0].Name, Is.EqualTo("Bob"));
+        }
+
+        [Test]
+        public void Parse_NotJson_False()
+        {
+            Assert.That(StoryResponseParser.TryParse("nope", StoryBeatKind.TierIntro, out _), Is.False);
+        }
+
+        [Test]
+        public void Parse_BlankText_False()
+        {
+            Assert.That(StoryResponseParser.TryParse("{\"text\":\"  \"}", StoryBeatKind.TierIntro, out _), Is.False);
+        }
+
+        [Test]
+        public void Parse_TextIsNumber_False()
+        {
+            Assert.That(StoryResponseParser.TryParse("{\"text\":5}", StoryBeatKind.TierIntro, out _), Is.False);
+        }
+
+        [Test]
+        public void Parse_NewCastWrongType_False()
+        {
+            Assert.That(StoryResponseParser.TryParse("{\"text\":\"a\",\"newCast\":\"x\"}", StoryBeatKind.TierIntro, out _), Is.False);
+        }
+
+        [Test]
+        public void Parse_SongReaction_TruncatesTo400()
+        {
+            var text = new string('a', 600);
+            Assert.That(StoryResponseParser.TryParse("{\"text\":\"" + text + "\"}", StoryBeatKind.SongReaction, out var r), Is.True);
+            Assert.That(r.Text.Length, Is.EqualTo(400));
+        }
+
+        [Test]
+        public void Parse_Truncation_CutsAtSentenceEnd()
+        {
+            var text = new string('a', 300) + ". " + new string('b', 300);
+            StoryResponseParser.TryParse("{\"text\":\"" + text + "\"}", StoryBeatKind.SongReaction, out var r);
+            Assert.That(r.Text.Length, Is.EqualTo(301));
+            Assert.That(r.Text, Does.EndWith("."));
+        }
+
+        [Test]
+        public void Parse_SummaryIgnoredForTierIntro()
+        {
+            StoryResponseParser.TryParse("{\"text\":\"a\",\"summary\":\"s\",\"band\":{\"origin\":\"o\",\"members\":{\"g\":\"n\"}}}", StoryBeatKind.TierIntro, out var r);
+            Assert.That(r.NewSummary, Is.Null);
+            Assert.That(r.Band, Is.Null);
+        }
+
+        [Test]
+        public void Parse_SummaryAndBandWhenAllowed()
+        {
+            StoryResponseParser.TryParse("{\"text\":\"a\",\"summary\":\"s\"}", StoryBeatKind.TierOutro, out var r);
+            Assert.That(r.NewSummary, Is.EqualTo("s"));
+            StoryResponseParser.TryParse("{\"text\":\"a\",\"band\":{\"origin\":\"o\",\"members\":{\"g\":\"n\"}}}", StoryBeatKind.CareerIntro, out r);
+            Assert.That(r.Band.Origin, Is.EqualTo("o"));
+            Assert.That(r.Band.Members["g"], Is.EqualTo("n"));
+            StoryResponseParser.TryParse("{\"text\":\"a\",\"band\":{\"origin\":\"o\",\"members\":{\"g\":1}}}", StoryBeatKind.CareerIntro, out r);
+            Assert.That(r.Band, Is.Null);
+        }
+    }
+}

@@ -1,0 +1,59 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using YARG.Career.Model;
+using YARG.Career.Story;
+
+namespace YARG.Career.UnitTests.Story
+{
+    public class StoryPromptBuilderTests
+    {
+        private static CareerSave MakeSave()
+        {
+            var save = new CareerSave { BandName = "Rusty Nails" };
+            var tier = new CareerTier { Name = "The Garage", Theme = "sweaty basement" };
+            for (int i = 0; i < 4; i++)
+            {
+                tier.Songs.Add(new TierSong { Title = "Song" + i, Artist = "Artist" + i, Year = "2001" });
+            }
+            tier.Encore = new TierSong { Title = "EncoreSong", Artist = "EncoreArtist", Year = "" };
+            save.Tiers.Add(tier);
+            return save;
+        }
+
+        [Test]
+        public void Prompt_IncludesOnlyLast5History()
+        {
+            var save = MakeSave();
+            for (int i = 0; i < 8; i++)
+            {
+                save.Story.History.Add(new AttemptRecord { Title = "Hist" + i });
+            }
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = save, TierIndex = 0 });
+            Assert.That(user, Does.Not.Contain("Hist2"));
+            Assert.That(user, Does.Contain("Hist3"));
+            Assert.That(user, Does.Contain("Hist7"));
+        }
+
+        [Test]
+        public void Prompt_IncludesSetlistAndVenueTheme()
+        {
+            var save = MakeSave();
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = save, TierIndex = 0 });
+            Assert.That(user, Does.Contain("sweaty basement"));
+            Assert.That(user, Does.Contain("The Garage"));
+            Assert.That(user, Does.Contain("Song0 \u2013 Artist0 (2001)"));
+            Assert.That(user, Does.Contain("EncoreSong \u2013 EncoreArtist (encore)"));
+        }
+
+        [Test]
+        public void Prompt_CareerIntro_AsksForManagerAndRival()
+        {
+            var save = MakeSave();
+            var (system, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.CareerIntro, Save = save, TierIndex = 0 });
+            var all = (system + user).ToLowerInvariant();
+            Assert.That(all, Does.Contain("manager"));
+            Assert.That(all, Does.Contain("rival"));
+            Assert.That(user, Does.Contain("not yet formed"));
+        }
+    }
+}

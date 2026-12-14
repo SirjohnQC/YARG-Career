@@ -1,0 +1,127 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using YARG.Career.Model;
+
+namespace YARG.Career.Story
+{
+    public static class StoryPromptBuilder
+    {
+        private const int HistoryCount = 5;
+
+        private const string SystemPrompt =
+            "You are the narrator of a playful, PG-13 rock-and-roll career story set in the early 2000s. " +
+            "Address the band in the second person (\"you\"). Keep the tone fun, punchy and period-appropriate. " +
+            "Reply with ONLY a JSON object, no markdown, in exactly this shape: " +
+            "{\"text\": string, \"newCast\": [{\"name\": string, \"role\": string, \"description\": string}], " +
+            "\"summary\": string or null, \"band\": {\"origin\": string, \"members\": {role: name}} or null}. " +
+            "\"text\" is the story passage to show the player. " +
+            "\"newCast\" lists only brand-new recurring characters you introduce (otherwise an empty array). " +
+            "Set \"band\" only for the career intro; otherwise null. " +
+            "Set \"summary\" only after a tier outro, as a rewrite of the whole story summary in at most 120 words; otherwise null.";
+
+        public static (string System, string User) Build(StoryRequest r)
+        {
+            var save = r.Save;
+            var story = save.Story;
+            var sb = new StringBuilder();
+
+            sb.AppendLine("Band name: " + save.BandName);
+            if (story.Band != null)
+            {
+                sb.AppendLine("Origin: " + story.Band.Origin);
+                if (story.Band.Members != null && story.Band.Members.Count > 0)
+                {
+                    sb.AppendLine("Members: " + string.Join(", ", story.Band.Members.Select(m => m.Key + ": " + m.Value)));
+                }
+            }
+            else
+            {
+                sb.AppendLine("Band: not yet formed (no origin or members decided).");
+            }
+
+            if (story.Cast.Count > 0)
+            {
+                sb.AppendLine("Cast:");
+                foreach (var c in story.Cast)
+                {
+                    sb.AppendLine("- " + c.Name + " (" + c.Role + "): " + c.Description);
+                }
+            }
+            else
+            {
+                sb.AppendLine("Cast: none yet.");
+            }
+
+            sb.AppendLine("Story so far: " + (string.IsNullOrWhiteSpace(story.Summary) ? "nothing yet." : story.Summary));
+
+            var recent = story.History.Skip(System.Math.Max(0, story.History.Count - HistoryCount)).ToList();
+            if (recent.Count > 0)
+            {
+                sb.AppendLine("Recent attempts:");
+                foreach (var a in recent)
+                {
+                    sb.AppendLine("- " + Describe(a));
+                }
+            }
+
+            CareerTier tier = r.TierIndex >= 0 && r.TierIndex < save.Tiers.Count ? save.Tiers[r.TierIndex] : null;
+            if (tier != null)
+            {
+                sb.AppendLine("Venue: " + tier.Name + " (theme: " + tier.Theme + ")");
+                sb.AppendLine("Setlist:");
+                foreach (var s in tier.Songs)
+                {
+                    sb.AppendLine("- " + Format(s));
+                }
+                if (tier.Encore != null)
+                {
+                    sb.AppendLine("- " + Format(tier.Encore) + " (encore)");
+                }
+            }
+
+            sb.AppendLine();
+            sb.AppendLine(Instruction(r));
+            return (SystemPrompt, sb.ToString());
+        }
+
+        private static string Format(TierSong s)
+        {
+            string line = s.Title + " \u2013 " + s.Artist;
+            if (!string.IsNullOrWhiteSpace(s.Year))
+            {
+                line += " (" + s.Year + ")";
+            }
+            return line;
+        }
+
+        private static string Describe(AttemptRecord a)
+        {
+            return a.Title + (a.IsEncore ? " (encore)" : "") + ": " + (a.Passed ? "passed" : "failed") +
+                ", " + a.Stars + " stars, " + (a.Accuracy * 100f).ToString("0") + "% accuracy, max combo " + a.MaxCombo;
+        }
+
+        private static string Instruction(StoryRequest r)
+        {
+            switch (r.Kind)
+            {
+                case StoryBeatKind.CareerIntro:
+                    return "Task: Write the career intro (up to 1200 characters). Invent the band's origin and members and " +
+                        "return them in \"band\". In \"newCast\" you MUST introduce a manager and a rival band.";
+                case StoryBeatKind.TierIntro:
+                    return "Task: Write the intro for tonight's show at this venue (up to 1200 characters). \"band\" and \"summary\" must be null.";
+                case StoryBeatKind.SongReaction:
+                    return "Task: React to the song just played (up to 400 characters, 1-3 sentences). " +
+                        (r.LastAttempt != null ? "Song just played: " + Describe(r.LastAttempt) + ". " : "") +
+                        "\"band\" and \"summary\" must be null.";
+                case StoryBeatKind.EncoreIntro:
+                    return "Task: Write the lead-in to the encore (up to 1200 characters). \"band\" and \"summary\" must be null.";
+                case StoryBeatKind.TierOutro:
+                    return "Task: Write the wrap-up of the show (up to 1200 characters), then rewrite the whole story so far " +
+                        "into \"summary\" in at most 120 words. \"band\" must be null.";
+                default:
+                    return "";
+            }
+        }
+    }
+}
