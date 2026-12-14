@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -37,6 +38,21 @@ namespace YARG.Career.UnitTests.Story
         };
 
         [Test]
+        public async Task Ollama_TierOutro_FormatSchemaRequiresSummary()
+        {
+            var h = new FakeHandler();
+            h.Replies.Enqueue(Wrap("{\"text\":\"hi\",\"summary\":\"s\"}"));
+            var w = new OllamaStoryWriter(new HttpClient(h), new CareerSettings { Model = "m1" });
+            var req = Req();
+            req.Kind = StoryBeatKind.TierOutro;
+            await w.WriteAsync(req, CancellationToken.None);
+
+            var format = (JObject) JObject.Parse(h.Contents[0])["format"]!;
+            var required = ((JArray) format["required"]!).Select(t => (string?) t).ToList();
+            Assert.That(required, Does.Contain("summary"));
+        }
+
+        [Test]
         public async Task Ollama_SendsModelStreamFalseFormatJson_ToApiChat()
         {
             var h = new FakeHandler();
@@ -48,7 +64,7 @@ namespace YARG.Career.UnitTests.Story
             var body = JObject.Parse(h.Contents[0]);
             Assert.That((string?) body["model"], Is.EqualTo("m1"));
             Assert.That((bool) body["stream"]!, Is.False);
-            Assert.That((string?) body["format"], Is.EqualTo("json"));
+            Assert.That(body["format"]!.Type, Is.EqualTo(JTokenType.Object));
             var msgs = (JArray) body["messages"]!;
             Assert.That((string?) msgs[0]["role"], Is.EqualTo("system"));
             Assert.That((string?) msgs[1]["role"], Is.EqualTo("user"));

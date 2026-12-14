@@ -46,6 +46,15 @@ namespace YARG.Career.UnitTests.Story
         }
 
         [Test]
+        public void Prompt_System_ForbidsClaimingAuthorshipAndRequiresCastDescriptions()
+        {
+            var (system, _) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = MakeSave(), TierIndex = 0 });
+            Assert.That(system, Does.Contain("Never claim the band wrote them"));
+            Assert.That(system, Does.Contain("never change a song's artist"));
+            Assert.That(system, Does.Contain("one-sentence description"));
+        }
+
+        [Test]
         public void Prompt_CareerIntro_AsksForManagerAndRival()
         {
             var save = MakeSave();

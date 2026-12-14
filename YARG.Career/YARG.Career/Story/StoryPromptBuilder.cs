@@ -17,7 +17,10 @@ namespace YARG.Career.Story
             "{\"text\": string, \"newCast\": [{\"name\": string, \"role\": string, \"description\": string}], " +
             "\"summary\": string or null, \"band\": {\"origin\": string, \"members\": {role: name}} or null}. " +
             "\"text\" is the story passage to show the player. " +
-            "\"newCast\" lists only brand-new recurring characters you introduce (otherwise an empty array). " +
+            "\"newCast\" lists only brand-new recurring characters you introduce (otherwise an empty array); " +
+            "every new cast member needs a one-sentence description. " +
+            "The band performs the listed setlist songs, which are by the artists shown. " +
+            "Never claim the band wrote them, and never change a song's artist. " +
             "Set \"band\" only for the career intro; otherwise null. " +
             "Set \"summary\" only after a tier outro, as a rewrite of the whole story summary in at most 120 words; otherwise null.";
 

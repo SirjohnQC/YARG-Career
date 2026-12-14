@@ -33,7 +33,7 @@ namespace YARG.Career.Story
                     new JObject { ["role"] = "user", ["content"] = user },
                 },
                 ["stream"] = false,
-                ["format"] = "json",
+                ["format"] = StorySchema.For(r.Kind),
             }.ToString(Formatting.None);
 
             string url = _settings.OllamaUrl.TrimEnd('/') + "/api/chat";
