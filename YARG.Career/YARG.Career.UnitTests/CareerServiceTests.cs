@@ -149,19 +149,36 @@ namespace YARG.Career.UnitTests
         [Test]
         public async Task Refresh_ReplacesMissingAndSaves()
         {
-            var (svc, store, lib) = Make(40);
+            // 100 songs -> 8 tiers of ~12 songs each, only 5 used per tier, so spares always exist.
+            var (svc, store, lib) = Make(100);
             var (_, save) = await Create(svc);
-            Assert.That(await svc.RefreshTierAsync(save, CancellationToken.None), Is.EqualTo(0));
+            string path = Path.Combine(_dir, "career_slot1.json");
+            string before = File.ReadAllText(path);
 
             string gone = save.Tiers[0].Songs[0].SongHash;
             lib.Hashes.Remove(gone);
             lib.Songs.RemoveAll(s => s.Hash == gone);
+
             int n = await svc.RefreshTierAsync(save, CancellationToken.None);
-            Assert.That(n, Is.GreaterThanOrEqualTo(0));
-            if (n > 0)
-            {
-                Assert.That(store.Load(1).Tiers.SelectMany(t => t.Songs).Any(s => s.SongHash == gone), Is.False);
-            }
+
+            Assert.That(n, Is.EqualTo(1));
+            Assert.That(File.ReadAllText(path), Is.Not.EqualTo(before));
+            var loaded = store.Load(1);
+            Assert.That(loaded.Tiers.SelectMany(t => t.Songs.Concat(new[] { t.Encore })).Any(s => s.SongHash == gone), Is.False);
+        }
+
+        [Test]
+        public async Task Refresh_NothingMissing_ReturnsZeroAndDoesNotSave()
+        {
+            var (svc, store, _) = Make(100);
+            var (_, save) = await Create(svc);
+            string path = Path.Combine(_dir, "career_slot1.json");
+            File.Delete(path); // any save would recreate it
+
+            int n = await svc.RefreshTierAsync(save, CancellationToken.None);
+
+            Assert.That(n, Is.EqualTo(0));
+            Assert.That(File.Exists(path), Is.False);
         }
     }
 }
