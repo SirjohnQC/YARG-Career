@@ -11,6 +11,26 @@ namespace YARG.Career.Story
         public int TimeoutSeconds = 25;
         public ScoreWeights Weights = new ScoreWeights();
 
+        public const int MaxTimeoutSeconds = 25;
+
+        private void Normalize()
+        {
+            var d = new CareerSettings();
+            if (string.IsNullOrWhiteSpace(OllamaUrl))
+            {
+                OllamaUrl = d.OllamaUrl;
+            }
+            if (string.IsNullOrWhiteSpace(Model))
+            {
+                Model = d.Model;
+            }
+            if (Weights == null)
+            {
+                Weights = new ScoreWeights();
+            }
+            TimeoutSeconds = System.Math.Min(System.Math.Max(TimeoutSeconds, 1), MaxTimeoutSeconds);
+        }
+
         /// <summary>
         /// Loads settings. Missing file: writes and returns defaults. Unreadable file:
         /// returns defaults without touching the file.
@@ -19,6 +39,7 @@ namespace YARG.Career.Story
         {
             if (JsonFile.TryRead(path, out CareerSettings s))
             {
+                s.Normalize();
                 return s;
             }
 
@@ -29,7 +50,7 @@ namespace YARG.Career.Story
                 {
                     JsonFile.WriteAtomic(path, defaults);
                 }
-                catch (IOException)
+                catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
                 {
                     // Non-fatal: defaults still usable.
                 }
