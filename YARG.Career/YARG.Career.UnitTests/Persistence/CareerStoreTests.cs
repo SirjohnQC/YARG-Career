@@ -142,7 +142,8 @@ namespace YARG.Career.UnitTests.Persistence
         [Test]
         public void MissingVersion_TreatedAsV1()
         {
-            File.WriteAllText(Path.Combine(_dir, "career_slot1.json"), "{\"Slot\": 1, \"BandName\": \"X\"}");
+            File.WriteAllText(Path.Combine(_dir, "career_slot1.json"),
+                "{\"Slot\": 1, \"BandName\": \"X\", \"Tiers\": [{\"Songs\": [], \"Encore\": {\"SongHash\": \"e\"}}]}");
             var store = new CareerStore(_dir);
             Assert.That(store.GetSlotState(1), Is.EqualTo(SlotState.Ok));
             Assert.That(store.Load(1).BandName, Is.EqualTo("X"));
@@ -157,6 +158,142 @@ namespace YARG.Career.UnitTests.Persistence
             store.Delete(2);
             Assert.That(store.GetSlotState(2), Is.EqualTo(SlotState.Empty));
             Assert.DoesNotThrow(() => store.Delete(2));
+        }
+
+        private string WriteJson(int slot, Action<JObject> edit)
+        {
+            var obj = JObject.FromObject(MakeSave(), Newtonsoft.Json.JsonSerializer.Create(JsonFile.Settings));
+            edit(obj);
+            var path = Path.Combine(_dir, $"career_slot{slot}.json");
+            File.WriteAllText(path, obj.ToString());
+            return path;
+        }
+
+        private void AssertDamagedAndRenamed(string path, int slot)
+        {
+            var store = new CareerStore(_dir);
+            Assert.That(store.GetSlotState(slot), Is.EqualTo(SlotState.Damaged));
+            Assert.That(store.Load(slot), Is.Null);
+            Assert.That(File.Exists(path + ".corrupt"), Is.True);
+            Assert.That(File.Exists(path), Is.False);
+        }
+
+        [Test]
+        public void TiersNull_IsCorrupt()
+        {
+            AssertDamagedAndRenamed(WriteJson(1, o => o["Tiers"] = JValue.CreateNull()), 1);
+        }
+
+        [Test]
+        public void TiersEmpty_IsCorrupt()
+        {
+            AssertDamagedAndRenamed(WriteJson(1, o => o["Tiers"] = new JArray()), 1);
+        }
+
+        [Test]
+        public void TierNull_IsCorrupt()
+        {
+            AssertDamagedAndRenamed(WriteJson(1, o => ((JArray) o["Tiers"]).Add(JValue.CreateNull())), 1);
+        }
+
+        [Test]
+        public void TierSongsNull_IsCorrupt()
+        {
+            AssertDamagedAndRenamed(WriteJson(1, o => o["Tiers"][0]["Songs"] = JValue.CreateNull()), 1);
+        }
+
+        [Test]
+        public void SongEntryNull_IsCorrupt()
+        {
+            AssertDamagedAndRenamed(WriteJson(1, o => ((JArray) o["Tiers"][0]["Songs"]).Add(JValue.CreateNull())), 1);
+        }
+
+        [Test]
+        public void EncoreNull_IsCorrupt()
+        {
+            AssertDamagedAndRenamed(WriteJson(1, o => o["Tiers"][0]["Encore"] = JValue.CreateNull()), 1);
+        }
+
+        [Test]
+        public void StoryNull_NormalizedToEmpty()
+        {
+            WriteJson(1, o => o["Story"] = JValue.CreateNull());
+            var save = new CareerStore(_dir).Load(1);
+            Assert.That(save.Story, Is.Not.Null);
+            Assert.That(save.Story.History, Is.Empty);
+            Assert.That(save.Story.Beats, Is.Empty);
+            Assert.That(save.Story.Cast, Is.Empty);
+        }
+
+        [Test]
+        public void StoryListsNull_NormalizedToEmpty()
+        {
+            WriteJson(1, o =>
+            {
+                o["Story"]["History"] = JValue.CreateNull();
+                o["Story"]["Beats"] = JValue.CreateNull();
+                o["Story"]["Cast"] = JValue.CreateNull();
+                o["Inventory"] = JValue.CreateNull();
+            });
+            var save = new CareerStore(_dir).Load(1);
+            Assert.That(save, Is.Not.Null);
+            Assert.That(save.Story.History, Is.Empty);
+            Assert.That(save.Story.Beats, Is.Empty);
+            Assert.That(save.Story.Cast, Is.Empty);
+            Assert.That(save.Inventory, Is.Empty);
+        }
+
+        [Test]
+        public void Load_SetsSlotFromRequestedSlot_NotFromFile()
+        {
+            var store = new CareerStore(_dir);
+            store.Save(MakeSave()); // Slot = 2
+            File.Copy(Path.Combine(_dir, "career_slot2.json"), Path.Combine(_dir, "career_slot3.json"));
+            var loaded = store.Load(3);
+            Assert.That(loaded.Slot, Is.EqualTo(3));
+            store.Save(loaded);
+            Assert.That(store.Load(2).Slot, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Load_MissingSlotInFile_StillSavable()
+        {
+            WriteJson(1, o => o.Remove("Slot"));
+            var store = new CareerStore(_dir);
+            var loaded = store.Load(1);
+            Assert.That(loaded.Slot, Is.EqualTo(1));
+            Assert.DoesNotThrow(() => store.Save(loaded));
+        }
+
+        [Test]
+        public void LockedFile_IsDamaged_LoadReturnsNull_AndIsNotRenamed()
+        {
+            var store = new CareerStore(_dir);
+            store.Save(MakeSave());
+            var path = Path.Combine(_dir, "career_slot2.json");
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.That(store.GetSlotState(2), Is.EqualTo(SlotState.Damaged));
+                Assert.That(store.Load(2), Is.Null);
+                Assert.That(JsonFile.TryRead<CareerSave>(path, out _), Is.False);
+            }
+            Assert.That(File.Exists(path), Is.True);
+            Assert.That(File.Exists(path + ".corrupt"), Is.False);
+            Assert.That(store.GetSlotState(2), Is.EqualTo(SlotState.Ok));
+        }
+
+        [Test]
+        public void DateLikeBandName_RoundTripsUnchanged()
+        {
+            var store = new CareerStore(_dir);
+            var save = MakeSave();
+            save.BandName = "2024-01-01T00:00:00Z";
+            save.Story.Summary = "2024-01-01T00:00:00Z";
+            store.Save(save);
+            var loaded = store.Load(2);
+            Assert.That(loaded.BandName, Is.EqualTo("2024-01-01T00:00:00Z"));
+            Assert.That(loaded.Story.Summary, Is.EqualTo("2024-01-01T00:00:00Z"));
+            Assert.That(loaded.CreatedAt, Is.EqualTo(save.CreatedAt));
         }
 
         [TestCase(0)]

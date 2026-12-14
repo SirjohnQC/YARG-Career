@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Security;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -51,12 +53,8 @@ namespace YARG.Career.Persistence
                 value = JsonConvert.DeserializeObject<T>(File.ReadAllText(path), Settings);
                 return value != null;
             }
-            catch (JsonException)
-            {
-                value = default;
-                return false;
-            }
-            catch (IOException)
+            catch (Exception e) when (e is JsonException || e is IOException || e is UnauthorizedAccessException
+                                      || e is NotSupportedException || e is SecurityException)
             {
                 value = default;
                 return false;
