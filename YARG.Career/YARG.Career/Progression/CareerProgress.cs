@@ -1,0 +1,113 @@
+using System;
+using System.Linq;
+using YARG.Career.Model;
+
+namespace YARG.Career.Progression
+{
+    public enum ProgressEvent
+    {
+        None,
+        EncoreUnlocked,
+        TierCompleted,
+        CareerCompleted,
+    }
+
+    public static class CareerProgress
+    {
+        public static bool IsEncoreUnlocked(CareerTier t)
+        {
+            return t.Songs.Count > 0 && t.Songs.All(s => s.Passed);
+        }
+
+        public static bool IsTierComplete(CareerTier t)
+        {
+            return IsEncoreUnlocked(t) && t.Encore != null && t.Encore.Passed;
+        }
+
+        public static int TotalStars(CareerSave s)
+        {
+            int total = 0;
+            foreach (var tier in s.Tiers)
+            {
+                foreach (var song in tier.Songs)
+                {
+                    total += song.BestStars;
+                }
+                if (tier.Encore != null)
+                {
+                    total += tier.Encore.BestStars;
+                }
+            }
+            return total;
+        }
+
+        public static ProgressEvent RecordAttempt(CareerSave save, AttemptRecord a)
+        {
+            if (a.TierIndex < 0 || a.TierIndex >= save.Tiers.Count)
+            {
+                throw new ArgumentException($"Unknown tier index {a.TierIndex}.", nameof(a));
+            }
+
+            var tier = save.Tiers[a.TierIndex];
+            TierSong song;
+            if (a.IsEncore)
+            {
+                song = tier.Encore;
+                if (song == null || song.SongHash != a.SongHash)
+                {
+                    throw new ArgumentException($"Encore does not match song hash '{a.SongHash}'.", nameof(a));
+                }
+            }
+            else
+            {
+                song = tier.Songs.FirstOrDefault(s => s.SongHash == a.SongHash);
+                if (song == null)
+                {
+                    throw new ArgumentException($"Song hash '{a.SongHash}' not in tier {a.TierIndex}.", nameof(a));
+                }
+            }
+
+            if (!tier.Unlocked)
+            {
+                throw new InvalidOperationException($"Tier {a.TierIndex} is locked.");
+            }
+            if (a.IsEncore && !IsEncoreUnlocked(tier))
+            {
+                throw new InvalidOperationException($"Encore of tier {a.TierIndex} is locked.");
+            }
+
+            save.Story.History.Add(a);
+
+            if (!a.Passed)
+            {
+                return ProgressEvent.None;
+            }
+
+            bool wasPassed = song.Passed;
+            bool encoreWasUnlocked = IsEncoreUnlocked(tier);
+
+            song.Passed = true;
+            song.BestStars = Math.Max(song.BestStars, a.Stars);
+            song.BestAccuracy = Math.Max(song.BestAccuracy, a.Accuracy);
+
+            if (a.IsEncore)
+            {
+                if (wasPassed)
+                {
+                    return ProgressEvent.None;
+                }
+                int next = a.TierIndex + 1;
+                if (next >= save.Tiers.Count)
+                {
+                    return ProgressEvent.CareerCompleted;
+                }
+                save.Tiers[next].Unlocked = true;
+                return ProgressEvent.TierCompleted;
+            }
+
+            return !encoreWasUnlocked && IsEncoreUnlocked(tier)
+                ? ProgressEvent.EncoreUnlocked
+                : ProgressEvent.None;
+        }
+    }
+}
