@@ -367,6 +367,12 @@
       "dependencies": {},
       "hash": "e24fa529103603043f6dad1b66192ff72954ef6e"
     },
+    "in.yarg.career": {
+      "version": "file:../YARG.Career/YARG.Career",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "in.yarg.core": {
       "version": "file:../YARG.Core/YARG.Core",
       "depth": 0,
