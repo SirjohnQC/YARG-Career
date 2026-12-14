@@ -1,0 +1,16 @@
+{
+    "name": "YARG.Career",
+    "rootNamespace": "",
+    "references": [
+        "YARG.Core.Package"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
