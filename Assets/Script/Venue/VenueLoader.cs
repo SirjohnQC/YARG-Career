@@ -7,6 +7,7 @@ using YARG.Core.Song;
 using YARG.Core.Venue;
 using YARG.Core.IO;
 using YARG.Core.Logging;
+using YARG.Career;
 
 namespace YARG.Venue
 {
@@ -38,6 +39,14 @@ namespace YARG.Venue
             BackgroundResult? result = null;
 #nullable disable
             source = VenueSource.Song;
+
+            var careerVenue = TryLoadCareerVenue();
+            if (careerVenue != null)
+            {
+                source = VenueSource.Global;
+                return careerVenue;
+            }
+
             if (!SettingsManager.Settings.DisablePerSongBackgrounds.Value)
             {
                 result = song.LoadBackground();
@@ -55,6 +64,44 @@ namespace YARG.Venue
             }
 
             return result;
+        }
+
+#nullable enable
+        private static BackgroundResult? TryLoadCareerVenue()
+#nullable disable
+        {
+            if (!CareerSession.Active || CareerRuntime.Tiers == null)
+            {
+                return null;
+            }
+
+            int tier = CareerSession.TierIndex;
+            if (tier < 0 || tier >= CareerRuntime.Tiers.Count)
+            {
+                return null;
+            }
+
+            string venueFile = CareerRuntime.Tiers[tier].VenueFile;
+            if (string.IsNullOrEmpty(venueFile))
+            {
+                return null;
+            }
+
+            string path = Path.Combine(VenueFolder, venueFile);
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            try
+            {
+                return new BackgroundResult(BackgroundType.Yarground, File.OpenRead(path));
+            }
+            catch (System.Exception e)
+            {
+                YargLogger.LogException(e, $"Career: could not open venue `{path}`");
+                return null;
+            }
         }
 
 #nullable enable

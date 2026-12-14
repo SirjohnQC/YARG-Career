@@ -1,0 +1,10 @@
+[
+  { "Name": "Garage", "Theme": "Your first loud, sweaty rehearsals in a cramped garage with borrowed amps.", "VenueFile": "career_garage.yarground" },
+  { "Name": "Dive Bar", "Theme": "Sticky floors and a handful of regulars at the dingiest dive bar in town.", "VenueFile": "career_dive_bar.yarground" },
+  { "Name": "College Hall", "Theme": "A student crowd packs a campus hall for the band's first real buzz.", "VenueFile": "career_college_hall.yarground" },
+  { "Name": "Club", "Theme": "Headlining a proper club night with real lights and a real sound system.", "VenueFile": "career_club.yarground" },
+  { "Name": "Theater", "Theme": "Velvet seats and a hushed crowd waiting for the band to take the historic stage.", "VenueFile": "career_theater.yarground" },
+  { "Name": "Arena", "Theme": "Thousands of fans roar as the band takes over a sold-out arena.", "VenueFile": "career_arena.yarground" },
+  { "Name": "Festival", "Theme": "A sunburned festival field stretches to the horizon as the band closes the main stage.", "VenueFile": "career_festival.yarground" },
+  { "Name": "Stadium", "Theme": "The biggest stage in the world, a packed stadium, and one chance to become legends.", "VenueFile": "career_stadium.yarground" }
+]
