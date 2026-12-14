@@ -55,5 +55,24 @@ namespace YARG.Career.UnitTests.Story
             Assert.That(all, Does.Contain("rival"));
             Assert.That(user, Does.Contain("not yet formed"));
         }
+        [Test]
+        public void Prompt_FailedAttempt_IncludesPercentReached_Invariant()
+        {
+            var save = MakeSave();
+            save.Story.History.Add(new AttemptRecord { Title = "Flop", Passed = false, PercentReached = 0.63f });
+            save.Story.History.Add(new AttemptRecord { Title = "Win", Passed = true, PercentReached = 1f });
+            var old = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("fr-FR");
+                var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = save, TierIndex = 0 });
+                Assert.That(user, Does.Contain("Flop: failed at 63%"));
+                Assert.That(user, Does.Contain("Win: passed,"));
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = old;
+            }
+        }
     }
 }

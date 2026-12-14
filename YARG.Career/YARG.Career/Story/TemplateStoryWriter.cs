@@ -26,6 +26,10 @@ namespace YARG.Career.Story
             string venue = Or(tier?.Name, "the local club");
             string song = Or(r?.LastAttempt?.Title, null)
                           ?? Or(tier?.Songs != null && tier.Songs.Count > 0 ? tier.Songs[0]?.Title : null, "the next song");
+            if (r?.Kind == StoryBeatKind.EncoreIntro)
+            {
+                song = Or(tier?.Encore?.Title, song);
+            }
             bool passed = r?.LastAttempt != null && r.LastAttempt.Passed;
 
             var result = new StoryBeatResult { FromFallback = true };
@@ -47,6 +51,16 @@ namespace YARG.Career.Story
                         Role = StoryLimits.Clean("Rival", StoryLimits.CastRole),
                         Description = StoryLimits.Clean("A slick rival band with matching jackets and a lot of confidence.", StoryLimits.CastDescription),
                     });
+                    var members = new Dictionary<string, string>();
+                    AddMember(members, "Vocals", "Dani Reyes");
+                    AddMember(members, "Guitar", "Mick Tanaka");
+                    AddMember(members, "Bass", "Lou Brandt");
+                    AddMember(members, "Drums", "Gus Okafor");
+                    result.Band = new BandSheet
+                    {
+                        Origin = StoryLimits.Clean(band + " formed in a cramped garage on the edge of town.", StoryLimits.BandOrigin),
+                        Members = members,
+                    };
                     break;
                 case StoryBeatKind.TierIntro:
                     result.Text = $"{band} rolls up to {venue}. The crowd is loud, the amps are warm, " +
@@ -68,6 +82,16 @@ namespace YARG.Career.Story
             result.Text = StoryLimits.Clean(result.Text,
                 result.Text.Length > 0 && r?.Kind == StoryBeatKind.SongReaction ? StoryLimits.SongReactionText : StoryLimits.DefaultText);
             return result;
+        }
+
+        private static void AddMember(Dictionary<string, string> members, string role, string name)
+        {
+            string r = StoryLimits.Clean(role, StoryLimits.MemberField);
+            string n = StoryLimits.Clean(name, StoryLimits.MemberField);
+            if (r != null && n != null && members.Count < StoryLimits.MaxMembers)
+            {
+                members[r] = n;
+            }
         }
 
         private static string Or(string s, string fallback)

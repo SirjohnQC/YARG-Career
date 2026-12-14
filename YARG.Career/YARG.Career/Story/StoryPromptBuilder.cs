@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using YARG.Career.Model;
@@ -97,8 +98,11 @@ namespace YARG.Career.Story
 
         private static string Describe(AttemptRecord a)
         {
-            return a.Title + (a.IsEncore ? " (encore)" : "") + ": " + (a.Passed ? "passed" : "failed") +
-                ", " + a.Stars + " stars, " + (a.Accuracy * 100f).ToString("0") + "% accuracy, max combo " + a.MaxCombo;
+            string outcome = a.Passed
+                ? "passed"
+                : "failed at " + (a.PercentReached * 100f).ToString("0", CultureInfo.InvariantCulture) + "%";
+            return a.Title + (a.IsEncore ? " (encore)" : "") + ": " + outcome +
+                ", " + a.Stars + " stars, " + (a.Accuracy * 100f).ToString("0", CultureInfo.InvariantCulture) + "% accuracy, max combo " + a.MaxCombo;
         }
 
         private static string Instruction(StoryRequest r)

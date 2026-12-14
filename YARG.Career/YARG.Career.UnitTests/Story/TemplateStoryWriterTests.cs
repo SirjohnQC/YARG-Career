@@ -50,5 +50,42 @@ namespace YARG.Career.UnitTests.Story
             Assert.That(pass.Text, Does.Contain("Song X"));
             Assert.That(pass.Text, Is.Not.EqualTo(fail.Text));
         }
+        [Test]
+        public async Task Template_EncoreIntro_NamesTheEncoreSong()
+        {
+            var save = new CareerSave { BandName = "The Testers" };
+            var tier = new CareerTier { Name = "Garage", Encore = new TierSong { Title = "Big Finale" } };
+            tier.Songs.Add(new TierSong { Title = "Opener" });
+            save.Tiers.Add(tier);
+            var r = await new TemplateStoryWriter().WriteAsync(new StoryRequest
+            {
+                Kind = StoryBeatKind.EncoreIntro, Save = save, TierIndex = 0,
+                LastAttempt = new AttemptRecord { Title = "Last Played" },
+            }, CancellationToken.None);
+            Assert.That(r.Text, Does.Contain("Big Finale"));
+            Assert.That(r.Text, Does.Not.Contain("Opener"));
+            Assert.That(r.Text, Does.Not.Contain("Last Played"));
+        }
+
+        [Test]
+        public async Task Template_CareerIntro_ReturnsBand()
+        {
+            var req = new StoryRequest { Kind = StoryBeatKind.CareerIntro, Save = new CareerSave { BandName = "The Testers" } };
+            var r = await new TemplateStoryWriter().WriteAsync(req, CancellationToken.None);
+            Assert.That(r.Band, Is.Not.Null);
+            Assert.That(r.Band.Origin, Is.Not.Empty);
+            Assert.That(r.Band.Origin.Length, Is.LessThanOrEqualTo(StoryLimits.BandOrigin));
+            Assert.That(r.Band.Members.Count, Is.InRange(1, StoryLimits.MaxMembers));
+            foreach (var m in r.Band.Members)
+            {
+                Assert.That(m.Key.Length, Is.LessThanOrEqualTo(StoryLimits.MemberField));
+                Assert.That(m.Value.Length, Is.LessThanOrEqualTo(StoryLimits.MemberField));
+            }
+
+            var save = req.Save;
+            StoryMemoryApplier.Apply(save, req, r);
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = save });
+            Assert.That(user, Does.Not.Contain("not yet formed"));
+        }
     }
 }
