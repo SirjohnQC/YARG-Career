@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using YARG.Core;
+
+namespace YARG.Career.Model
+{
+    public class CareerSave
+    {
+        public int Version = 1;
+        public int Slot;
+        public Guid ProfileId;
+        public string BandName;
+        public Instrument Instrument;
+        public Difficulty Difficulty;
+        public int Seed;
+        public List<CareerTier> Tiers = new List<CareerTier>();
+        public StoryMemory Story = new StoryMemory();
+        public long Cash = 0;
+        public List<string> Inventory = new List<string>();
+        public JObject BossProgress = null;
+        public DateTime CreatedAt;
+
+        /// <summary>Index of the last unlocked tier, or 0 if none are unlocked.</summary>
+        [JsonIgnore]
+        public int CurrentTierIndex
+        {
+            get
+            {
+                for (int i = Tiers.Count - 1; i >= 0; i--)
+                {
+                    if (Tiers[i].Unlocked)
+                    {
+                        return i;
+                    }
+                }
+                return 0;
+            }
+        }
+    }
+}
