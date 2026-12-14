@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using YARG.Career.Model;
@@ -16,6 +17,7 @@ namespace YARG.Career
     {
         Ok,
         NotEnoughSongs,
+        SlotOccupied,
     }
 
     public class CareerService
@@ -45,6 +47,12 @@ namespace YARG.Career
                 throw new ArgumentOutOfRangeException(nameof(slot), slot, "Slot must be 1..3");
             }
 
+            // Never overwrite an existing (or future-version/damaged) slot; the caller deletes it first on user confirmation.
+            if (_store.GetSlotState(slot) != SlotState.Empty)
+            {
+                return (CreateResult.SlotOccupied, null);
+            }
+
             var eligible = await _lib.GetEligibleAsync(instrument, difficulty, progress, ct);
             var tiers = SetlistBuilder.Build(eligible, _defs, seed);
             if (tiers.Count == 0)
@@ -69,6 +77,15 @@ namespace YARG.Career
 
         public async Task<StoryBeatResult> TellAsync(CareerSave s, StoryRequest r, CancellationToken ct)
         {
+            if (r.Save == null)
+            {
+                r.Save = s;
+            }
+            else if (!ReferenceEquals(r.Save, s))
+            {
+                throw new ArgumentException("StoryRequest.Save must be the same career save being updated.", nameof(r));
+            }
+
             var result = await _writer.WriteAsync(r, ct);
             // StoryMemoryApplier appends the StoryBeat itself.
             StoryMemoryApplier.Apply(s, r, result);
@@ -76,10 +93,17 @@ namespace YARG.Career
             return result;
         }
 
-        public async Task<int> RefreshTierAsync(CareerSave s, CancellationToken ct)
+        public async Task<int> RefreshTierAsync(CareerSave s, IProgress<float> progress, CancellationToken ct)
         {
             var hashes = _lib.AllHashes();
-            var eligible = await _lib.GetEligibleAsync(s.Instrument, s.Difficulty, null, ct);
+            bool anyMissing = s.Tiers.Any(t => t.Songs.Concat(new[] { t.Encore })
+                .Any(song => song != null && !song.Passed && !hashes.Contains(song.SongHash)));
+            if (!anyMissing)
+            {
+                return 0;
+            }
+
+            var eligible = await _lib.GetEligibleAsync(s.Instrument, s.Difficulty, progress, ct);
             int replaced = SetlistBuilder.ReplaceMissing(s, hashes, eligible);
             if (replaced > 0)
             {

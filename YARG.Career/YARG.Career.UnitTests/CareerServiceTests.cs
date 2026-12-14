@@ -21,8 +21,21 @@ namespace YARG.Career.UnitTests
             public List<ScoredSong> Songs = new List<ScoredSong>();
             public ISet<string> Hashes = new HashSet<string>();
 
+            public int EligibleCalls;
+            public IProgress<float> LastProgress;
+
             public Task<IReadOnlyList<ScoredSong>> GetEligibleAsync(Instrument i, YARG.Core.Difficulty d, IProgress<float> p, CancellationToken ct)
-                => Task.FromResult<IReadOnlyList<ScoredSong>>(Songs);
+                => CountAndReturn(p);
+
+            private Task<IReadOnlyList<ScoredSong>> CountAndReturn(IProgress<float> p)
+                => Count(p, Task.FromResult<IReadOnlyList<ScoredSong>>(Songs));
+
+            private Task<IReadOnlyList<ScoredSong>> Count(IProgress<float> p, Task<IReadOnlyList<ScoredSong>> t)
+            {
+                EligibleCalls++;
+                LastProgress = p;
+                return t;
+            }
 
             public ISet<string> AllHashes() => Hashes;
         }
@@ -159,7 +172,7 @@ namespace YARG.Career.UnitTests
             lib.Hashes.Remove(gone);
             lib.Songs.RemoveAll(s => s.Hash == gone);
 
-            int n = await svc.RefreshTierAsync(save, CancellationToken.None);
+            int n = await svc.RefreshTierAsync(save, null, CancellationToken.None);
 
             Assert.That(n, Is.EqualTo(1));
             Assert.That(File.ReadAllText(path), Is.Not.EqualTo(before));
@@ -175,10 +188,108 @@ namespace YARG.Career.UnitTests
             string path = Path.Combine(_dir, "career_slot1.json");
             File.Delete(path); // any save would recreate it
 
-            int n = await svc.RefreshTierAsync(save, CancellationToken.None);
+            int n = await svc.RefreshTierAsync(save, null, CancellationToken.None);
 
             Assert.That(n, Is.EqualTo(0));
             Assert.That(File.Exists(path), Is.False);
+        }
+        [Test]
+        public async Task Refresh_NothingMissing_DoesNotScanLibrary()
+        {
+            var (svc, _, lib) = Make(100);
+            var (_, save) = await Create(svc);
+            int before = lib.EligibleCalls;
+
+            await svc.RefreshTierAsync(save, null, CancellationToken.None);
+
+            Assert.That(lib.EligibleCalls, Is.EqualTo(before));
+        }
+
+        [Test]
+        public async Task Refresh_MissingEncore_ScansAndPassesProgress()
+        {
+            var (svc, _, lib) = Make(100);
+            var (_, save) = await Create(svc);
+            lib.Hashes.Remove(save.Tiers[3].Encore.SongHash);
+            int before = lib.EligibleCalls;
+            var progress = new Progress<float>();
+
+            await svc.RefreshTierAsync(save, progress, CancellationToken.None);
+
+            Assert.That(lib.EligibleCalls, Is.EqualTo(before + 1));
+            Assert.That(lib.LastProgress, Is.SameAs(progress));
+        }
+
+        [Test]
+        public async Task Refresh_MissingButPassed_DoesNotScan()
+        {
+            var (svc, _, lib) = Make(100);
+            var (_, save) = await Create(svc);
+            save.Tiers[0].Songs[0].Passed = true;
+            lib.Hashes.Remove(save.Tiers[0].Songs[0].SongHash);
+            int before = lib.EligibleCalls;
+
+            Assert.That(await svc.RefreshTierAsync(save, null, CancellationToken.None), Is.EqualTo(0));
+            Assert.That(lib.EligibleCalls, Is.EqualTo(before));
+        }
+
+        [Test]
+        public async Task Create_OccupiedSlot_ReturnsSlotOccupied_WritesNothing_DoesNotScan()
+        {
+            var (svc, store, lib) = Make(40);
+            await Create(svc, 1);
+            string path = Path.Combine(_dir, "career_slot1.json");
+            string before = File.ReadAllText(path);
+            int calls = lib.EligibleCalls;
+
+            var (res, save) = await Create(svc, 1);
+
+            Assert.That(res, Is.EqualTo(CreateResult.SlotOccupied));
+            Assert.That(save, Is.Null);
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            Assert.That(lib.EligibleCalls, Is.EqualTo(calls));
+        }
+
+        [Test]
+        public async Task Create_FutureVersionSlot_ReturnsSlotOccupied_FileUntouched()
+        {
+            var (svc, _, _) = Make(40);
+            string path = Path.Combine(_dir, "career_slot1.json");
+            File.WriteAllText(path, "{\"Version\": 2}");
+
+            var (res, _) = await Create(svc, 1);
+
+            Assert.That(res, Is.EqualTo(CreateResult.SlotOccupied));
+            Assert.That(File.ReadAllText(path), Is.EqualTo("{\"Version\": 2}"));
+        }
+
+        [Test]
+        public async Task Create_AfterDelete_Succeeds()
+        {
+            var (svc, store, _) = Make(40);
+            await Create(svc, 1);
+            store.Delete(1);
+            Assert.That((await Create(svc, 1)).Item1, Is.EqualTo(CreateResult.Ok));
+        }
+
+        [Test]
+        public async Task Tell_NullRequestSave_IsSetToCareerSave()
+        {
+            var (svc, _, _) = Make(40);
+            var (_, save) = await Create(svc);
+            var req = new StoryRequest { Kind = StoryBeatKind.TierIntro, TierIndex = 0 };
+            await svc.TellAsync(save, req, CancellationToken.None);
+            Assert.That(req.Save, Is.SameAs(save));
+        }
+
+        [Test]
+        public async Task Tell_DifferentRequestSave_Throws()
+        {
+            var (svc, _, _) = Make(40);
+            var (_, save) = await Create(svc);
+            var req = new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = new CareerSave(), TierIndex = 0 };
+            Assert.ThrowsAsync<ArgumentException>(() => svc.TellAsync(save, req, CancellationToken.None));
+            Assert.That(save.Story.Beats, Is.Empty);
         }
     }
 }
