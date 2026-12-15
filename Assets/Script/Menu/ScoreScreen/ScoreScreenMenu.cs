@@ -8,6 +8,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using YARG.Career; // CAREER:
+using YARG.Career.Menus; // CAREER: gig report
 using YARG.Core;
 using YARG.Core.Audio;
 using YARG.Core.Engine.Drums;
@@ -157,7 +158,11 @@ namespace YARG.Menu.ScoreScreen
             CreateScoreCards(scoreScreenStats);
 
             // CAREER: record the pass (once) for the career player's card
-            RecordCareerPass(scoreScreenStats);
+            var careerCard = RecordCareerPass(scoreScreenStats);
+            if (careerCard != null) // CAREER: the Garage Days gig report over this screen
+            {
+                _careerReport = GigReport.Show(transform, song, careerCard.Value.Player, careerCard.Value.Stats);
+            }
 
             SetNavigationScheme();
 
@@ -171,12 +176,14 @@ namespace YARG.Menu.ScoreScreen
         }
 
         // CAREER: records a passed gig from the career player's card. Recorded once per score screen.
+        // Returns the career player's card when this call recorded it, else null.
         private bool _careerRecorded;
-        private void RecordCareerPass(ScoreScreenStats stats)
+        private GigReport _careerReport; // CAREER: the gig report, if shown
+        private PlayerScoreCard? RecordCareerPass(ScoreScreenStats stats)
         {
             if (!CareerSession.Active || _careerRecorded)
             {
-                return;
+                return null;
             }
             _careerRecorded = true;
 
@@ -193,14 +200,17 @@ namespace YARG.Menu.ScoreScreen
                 CareerGigLauncher.RecordAttempt(CareerGigLauncher.BuildAttempt(
                     true, (int) s.Stars, s.Stars, accuracy, s.MaxCombo, 1f)); // CAREER: exact stars feed fame
                 CareerSounds.PlayWin(CareerSession.TierIndex, (int) s.Stars); // CAREER: venue win sound
-                return;
+                return score;
             }
 
             YargLogger.LogWarning("Career: no score card for the career profile; attempt not recorded");
+            return null;
         }
 
         private void OnDisable()
         {
+            GigReport.Hide(_careerReport); // CAREER: the report goes with the screen
+            _careerReport = null;
             CareerGigLauncher.Finish(); // CAREER: safety net; idempotent
             MusicLibraryMenu.CurrentlyPlaying = GlobalVariables.State.CurrentSong;
             if (!GlobalVariables.State.PlayingAShow && !_restartingSong)
@@ -584,6 +594,7 @@ namespace YARG.Menu.ScoreScreen
         private void ToggleAdvancedStats()
         {
             _showAdvancedStats = !_showAdvancedStats;
+            if (_careerReport != null) _careerReport.SetVisible(!_showAdvancedStats); // CAREER: YARG's card shows through
             UpdateShowAdvancedButton();
 
             foreach (var scoreCard in _scoreCards)
