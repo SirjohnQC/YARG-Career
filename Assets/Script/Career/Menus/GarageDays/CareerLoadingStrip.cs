@@ -9,7 +9,7 @@ namespace YARG.Career.Menus
     /// <summary>
     /// A Garage Days paper strip under YARG's loading text while a career gig loads: the venue's taped
     /// Polaroid, the venue, tier and song, and an ENCORE stamp. It lives on YARG's persistent loading screen,
-    /// which LoadingContext shows and hides, so it is up exactly as long as the loading screen is.
+    /// which LoadingContext shows and hides, so during a career gig it is up exactly as long as the loading screen is.
     /// </summary>
     public sealed class CareerLoadingStrip : MonoBehaviour
     {
@@ -89,17 +89,19 @@ namespace YARG.Career.Menus
             // Polaroid on the left, rising a little above the paper, taped down.
             var polaroid = GarageDays.Polaroid(root, GarageDays.VenuePhoto(tier, save.Seed), bill.Venue);
             polaroid.anchorMin = polaroid.anchorMax = new Vector2(0, 0.5f);
-            polaroid.sizeDelta = new Vector2(220, 265);
+            // Built at the dialog Polaroid's size (its insets are fixed pixels) and scaled down as a whole.
+            polaroid.sizeDelta = new Vector2(360, 430);
+            polaroid.localScale = Vector3.one * 0.62f;
             polaroid.anchoredPosition = new Vector2(150, 18);
             polaroid.localRotation = Quaternion.Euler(0, 0, 4f);
             var tape = GarageDays.Tape(polaroid, -8f);
             tape.anchorMin = tape.anchorMax = new Vector2(0.5f, 1);
-            tape.sizeDelta = new Vector2(120, 42);
-            tape.anchoredPosition = new Vector2(0, -4);
+            tape.anchoredPosition = new Vector2(0, -6);
 
             // Text column on the right.
             var column = CareerMenus.NewRect("Bill", root);
-            GarageDays.Stretch(column, 300, 30, 60, 34);
+            // On an encore the column stops short of the ENCORE stamp in the bottom-right corner.
+            GarageDays.Stretch(column, 300, 30, bill.Encore ? 290 : 60, 34);
 
             var tonight = GarageDays.Text("Tonight", column, GarageDays.TitleFont, 60, GarageDays.Ink);
             tonight.text = bill.Tonight;
