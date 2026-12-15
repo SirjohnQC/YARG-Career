@@ -10,8 +10,9 @@ namespace YARG.Career.Menus
 {
     /// <summary>
     /// The scrapbook page turn between career screens. Captures the leaving screen at end of frame, lays the
-    /// picture over everything, runs the menu switch underneath, then turns the picture away: forward folds it
-    /// to the left spine, back sweeps the arriving page in from the spine. Any menu press finishes a turn at once.
+    /// picture over everything, runs the menu switch underneath, then curls the picture away in perspective
+    /// (<see cref="PageCurlMesh"/>): forward off a spine at the left edge, back off one at the right. Any menu
+    /// press finishes a turn at once.
     /// </summary>
     public class CareerPageTurn : MonoBehaviour
     {
@@ -22,7 +23,7 @@ namespace YARG.Career.Menus
         private GameObject _root;
         private RectMask2D _clip;
         private RawImage _page;
-        private Image _shade;
+        private PageCurlMesh _curl;
         private Image _edge;
         private Texture2D _edgeTexture;
 
@@ -63,11 +64,7 @@ namespace YARG.Career.Menus
             Full(_page.rectTransform, clip);
             _page.rectTransform.pivot = new Vector2(0f, 0.5f);
             _page.raycastTarget = false;
-
-            _shade = new GameObject("Shade", typeof(RectTransform)).AddComponent<Image>();
-            Full(_shade.rectTransform, _page.rectTransform);
-            _shade.color = new Color(0f, 0f, 0f, 0f);
-            _shade.raycastTarget = false;
+            _curl = _page.gameObject.AddComponent<PageCurlMesh>();
 
             // Black on the left fading to clear: the shadow the moving edge casts on the page to its right.
             _edgeTexture = new Texture2D(64, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -207,24 +204,13 @@ namespace YARG.Career.Menus
 
         private void Apply(bool forward, float t)
         {
-            float f = PageTurnCurve.Fold(t);
+            _curl.Set(PageTurnCurve.Fold(t), forward);
             float width = ((RectTransform) _clip.transform).rect.width;
-            float edgeX;
-            if (forward)
-            {
-                _page.rectTransform.localScale = new Vector3(1f - f, 1f, 1f);
-                _shade.color = new Color(0f, 0f, 0f, PageTurnCurve.PageShade(t));
-                _clip.padding = Vector4.zero;
-                edgeX = (1f - f) * width;
-            }
-            else
-            {
-                _page.rectTransform.localScale = Vector3.one;
-                _shade.color = new Color(0f, 0f, 0f, 0f);
-                _clip.padding = new Vector4(f * width, 0f, 0f, 0f);
-                edgeX = f * width;
-            }
+
+            // The page's free edge shadows the revealed page beside it: right of it forward, left of it back.
+            float edgeX = (forward ? _curl.Reach : _curl.LeftReach) * width;
             _edge.rectTransform.anchoredPosition = new Vector2(edgeX, 0f);
+            _edge.rectTransform.localScale = new Vector3(forward ? 1f : -1f, 1f, 1f);
             _edge.color = new Color(1f, 1f, 1f, PageTurnCurve.SpineShade(t) / PageTurnCurve.MaxShade);
         }
 
@@ -237,11 +223,10 @@ namespace YARG.Career.Menus
             if (_page != null)
             {
                 _page.texture = null;
-                _page.rectTransform.localScale = Vector3.one;
             }
-            if (_clip != null)
+            if (_curl != null)
             {
-                _clip.padding = Vector4.zero;
+                _curl.Set(0f, true);
             }
             if (_shot != null)
             {

@@ -7,7 +7,7 @@ namespace YARG.Career.Pages
     {
         public const float Seconds = 0.35f;
 
-        /// <summary>The darkest the turning page gets.</summary>
+        /// <summary>The darkest the turning page or its edge shadow gets.</summary>
         public const float MaxShade = 0.55f;
 
         /// <summary>How far the turn has gone, 0..1, eased in and out (smoothstep).</summary>
@@ -22,12 +22,6 @@ namespace YARG.Career.Pages
                 return 1f;
             }
             return t * t * (3f - 2f * t);
-        }
-
-        /// <summary>The darkening on the moving page.</summary>
-        public static float PageShade(float t)
-        {
-            return Fold(t) * MaxShade;
         }
 
         /// <summary>The shadow at the moving edge: none at rest, strongest mid-turn.</summary>

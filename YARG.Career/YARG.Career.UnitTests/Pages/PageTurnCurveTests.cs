@@ -34,13 +34,6 @@ namespace YARG.Career.UnitTests.Pages
         }
 
         [Test]
-        public void PageShade_DarkensToMaxShade()
-        {
-            Assert.That(PageTurnCurve.PageShade(0f), Is.EqualTo(0f));
-            Assert.That(PageTurnCurve.PageShade(1f), Is.EqualTo(0.55f).Within(1e-5));
-        }
-
-        [Test]
         public void SpineShade_IsZeroAtTheEndsAndPeaksMidTurn()
         {
             Assert.That(PageTurnCurve.SpineShade(0f), Is.EqualTo(0f));
