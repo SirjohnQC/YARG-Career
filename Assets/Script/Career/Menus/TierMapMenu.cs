@@ -103,17 +103,19 @@ namespace YARG.Career.Menus
             float scale = count > 8 ? Mathf.Max(0.7f, 8f / count) : 1f;
             for (int i = 0; i < count; i++)
             {
-                var pin = BuildPin(i);
-                var rect = (RectTransform) pin.transform;
-                rect.localScale = Vector3.one * scale;
-                RouteLine.Place(rect, _pinLayer, points[i]);
+                // The holder carries the crowd scale: GarageControl resets its own scale on selection.
+                var holder = CareerMenus.NewRect($"PinHolder {i + 1}", _pinLayer);
+                holder.sizeDelta = new Vector2(200, 250);
+                holder.localScale = Vector3.one * scale;
+                RouteLine.Place(holder, _pinLayer, points[i]);
+                var pin = BuildPin(i, holder);
                 _pins.Add(pin);
                 AddNavigatable(pin, Details(i));
             }
 
             if (count > 0)
             {
-                // The mark circles the current venue's photo.
+                // "x you are here" sits beside the current venue's photo.
                 var here = GarageDays.YouAreHere(_pins[current].transform);
                 here.anchorMin = here.anchorMax = new Vector2(0.5f, 1f);
                 here.sizeDelta = new Vector2(150, 166);
@@ -125,10 +127,10 @@ namespace YARG.Career.Menus
             ShowVenue(Group.SelectedBehaviour);
         }
 
-        private GarageControl BuildPin(int index)
+        private GarageControl BuildPin(int index, Transform parent)
         {
             var tier = _save.Tiers[index];
-            var pin = GarageControl.Pin(_pinLayer, $"Venue {index + 1}", GarageDays.VenuePhoto(index), tier.Name, out var badge);
+            var pin = GarageControl.Pin(parent, $"Venue {index + 1}", GarageDays.VenuePhoto(index, _save.Seed), tier.Name, out var badge);
             if (!tier.Unlocked)
             {
                 pin.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
@@ -180,7 +182,7 @@ namespace YARG.Career.Menus
             {
                 return;
             }
-            var polaroid = GarageDays.Polaroid(_photoSlot, GarageDays.VenuePhoto(index), _save.Tiers[index].Name);
+            var polaroid = GarageDays.Polaroid(_photoSlot, GarageDays.VenuePhoto(index, _save.Seed), _save.Tiers[index].Name);
             GarageDays.Stretch(polaroid);
             var tape = GarageDays.Tape(polaroid, -4f);
             tape.anchorMin = tape.anchorMax = new Vector2(0.5f, 1f);

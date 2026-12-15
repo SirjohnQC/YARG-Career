@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Cysharp.Threading.Tasks;
@@ -36,6 +37,11 @@ namespace YARG.Career.Menus
         }
 
         private CareerTier Tier => _save.Tiers[_tier];
+
+        // Song preview: each playable row's song (the locked encore has none, so it stays silent).
+        private readonly SetlistPreview _preview = new();
+        private readonly Dictionary<NavigatableBehaviour, TierSong> _rowSongs = new();
+        private bool _launching;
 
         private const float RowHeight = 62f;
         private const float RowGap = 6f;
@@ -90,11 +96,34 @@ namespace YARG.Career.Menus
             GarageDays.At(note, 1320, 800, 440, 170);
             UseStatusViews(status, progress, fill, noteText);
 
-            Group.SelectionChanged += (selected, _) => ScrollTo(selected);
+            Group.SelectionChanged += (selected, _) =>
+            {
+                ScrollTo(selected);
+                PreviewSelected();
+            };
+        }
+
+        protected override void OnDisable()
+        {
+            _preview.Stop(fade: false);
+            base.OnDisable();
+        }
+
+        /// <summary>Plays the highlighted song's preview; quiet while a dialog or the flow is busy.</summary>
+        private void PreviewSelected()
+        {
+            var selected = Group.SelectedBehaviour;
+            if (Busy || _launching || !isActiveAndEnabled || selected == null || !_rowSongs.TryGetValue(selected, out var song))
+            {
+                _preview.Stop(fade: true);
+                return;
+            }
+            _preview.Play(song);
         }
 
         protected override void OnShown()
         {
+            _launching = false;
             ClearSetlist();
             if (_save == null || _save.Tiers.Count == 0)
             {
@@ -169,6 +198,10 @@ namespace YARG.Career.Menus
                 stars.anchoredPosition = Vector2.zero;
             }
             row.OnConfirm = confirm;
+            if (song != null)
+            {
+                _rowSongs[row] = song;
+            }
             AddNavigatable(row, details);
             y += RowHeight + RowGap;
             return (text, starsSlot);
@@ -209,7 +242,7 @@ namespace YARG.Career.Menus
             {
                 Destroy(child.gameObject);
             }
-            var polaroid = GarageDays.Polaroid(_photoSlot, GarageDays.VenuePhoto(_tier), Tier.Name);
+            var polaroid = GarageDays.Polaroid(_photoSlot, GarageDays.VenuePhoto(_tier, _save.Seed), Tier.Name);
             GarageDays.Stretch(polaroid);
             var tape = GarageDays.Tape(polaroid, 5f);
             tape.anchorMin = tape.anchorMax = new Vector2(0.5f, 1f);
@@ -218,6 +251,7 @@ namespace YARG.Career.Menus
 
         private void ClearSetlist()
         {
+            _rowSongs.Clear();
             ClearRows();
             if (_content == null)
             {
@@ -254,6 +288,7 @@ namespace YARG.Career.Menus
             _reaction = null;
 
             Busy = true;
+            _preview.Stop(fade: true);
             try
             {
                 await RefreshSongs();
@@ -313,6 +348,7 @@ namespace YARG.Career.Menus
                 if (!ct.IsCancellationRequested)
                 {
                     Busy = false;
+                    PreviewSelected();
                 }
             }
         }
@@ -362,8 +398,10 @@ namespace YARG.Career.Menus
             {
                 return;
             }
+            _preview.Stop(fade: false);
             if (CareerGigLauncher.Play(_save, _tier, song, encore))
             {
+                _launching = true;
                 return;
             }
 
@@ -381,6 +419,7 @@ namespace YARG.Career.Menus
         private async UniTask ShowMessage(string title, string text)
         {
             Busy = true;
+            _preview.Stop(fade: true);
             try
             {
                 await CareerDialogs.MessageAsync(title, text, Lifetime);
@@ -391,6 +430,7 @@ namespace YARG.Career.Menus
             finally
             {
                 Busy = false;
+                PreviewSelected();
             }
         }
     }

@@ -370,6 +370,20 @@ namespace YARG.Career.Menus
 
             badge = CareerMenus.NewRect("Badge", control.transform);
             CareerMenus.Place(badge, Vector2.zero, new Vector2(1, 0), new Vector2(20, 6), new Vector2(-20, 46));
+
+            // Selection on the map is a red marker circle around the photo, not a frame around the whole pin.
+            var ring = GarageDays.LoadSprite("scribble_ring");
+            if (ring != null)
+            {
+                var outline = control.Outline;
+                outline.sprite = ring;
+                outline.type = Image.Type.Simple;
+                outline.color = GarageDays.Red;
+                outline.rectTransform.anchorMin = outline.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+                outline.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                outline.rectTransform.sizeDelta = new Vector2(200, 206);
+                outline.rectTransform.anchoredPosition = new Vector2(0, -76);
+            }
             return control;
         }
 

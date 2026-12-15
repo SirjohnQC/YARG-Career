@@ -10,6 +10,7 @@ using YARG.Career.Story;
 using YARG.Core.Logging;
 using YARG.Menu.Data;
 using YARG.Menu.Dialogs;
+using YARG.Menu.Navigation;
 using YARG.Menu.Persistent;
 
 namespace YARG.Career.Menus
@@ -38,7 +39,7 @@ namespace YARG.Career.Menus
             dialog.ClearButtons();
             // A zine page with the venue's photo; "The band is talking..." in marker while the writer works.
             string caption = save != null && tierIndex >= 0 && tierIndex < save.Tiers.Count ? save.Tiers[tierIndex].Name : "";
-            DialogSkin.Apply(dialog, GarageDays.VenuePhoto(tierIndex), caption, story: true);
+            DialogSkin.Apply(dialog, GarageDays.VenuePhoto(tierIndex, save?.Seed ?? 0), caption, story: true);
             DialogSkin.StartWaiting(dialog);
 
             string text;
@@ -120,12 +121,16 @@ namespace YARG.Career.Menus
             }
         }
 
-        /// <summary>Replaces the dialog's buttons with the given labels. The first is selectable with Down/Up.</summary>
+        /// <summary>
+        /// Replaces the dialog's buttons with the given labels and selects the first, so Confirm works at once
+        /// (ClearButtons drops the selection YARG gave the dialog's original button).
+        /// </summary>
         internal static int AddChoices(Dialog dialog, string[] labels)
         {
             _choiceDialog = dialog;
             _choice = -1;
             dialog.ClearButtons();
+            NavigatableBehaviour first = null;
             for (int i = 0; i < labels.Length; i++)
             {
                 int index = i;
@@ -139,8 +144,16 @@ namespace YARG.Career.Menus
                     DialogManager.Instance.ClearDialog();
                 });
                 button.Text.text = labels[i];
+                if (i == 0)
+                {
+                    first = button.GetComponentInChildren<NavigatableBehaviour>();
+                }
             }
             DialogSkin.StyleButtons(dialog);
+            if (first != null && first.NavigationGroup != null)
+            {
+                first.NavigationGroup.SelectFirst();
+            }
             return labels.Length;
         }
 

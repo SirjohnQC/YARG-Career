@@ -319,12 +319,36 @@ def stain():
     Image.merge("RGBA", (Image.new("L", (s, s), 255),) * 3 + (img,)).save(f"{OUT}/stain.png", optimize=True)
 
 
+# ---- Later additions (own RNG again) ----
+rng3 = np.random.default_rng(3003)
+
+
+def scribble_ring():
+    """A marker circle drawn in one go, overshooting where it closes: the map's selection ring."""
+    s, big = 256, 4
+    img = Image.new("L", (s * big, s * big), 0)
+    d = ImageDraw.Draw(img)
+    c, r = s / 2, s / 2 - 16
+    pts = []
+    turns = 1.18
+    for i in range(0, 90):
+        t = i / 89
+        a = -2.2 + t * turns * 2 * math.pi
+        rr = r * (1 + 0.035 * math.sin(a * 3 + 0.7) + rng3.normal(0, 0.004)) - t * 7
+        pts.append(((c + math.cos(a) * rr * 0.98) * big, (c + math.sin(a) * rr) * big))
+    stamp(d, marker_path(pts, 8 * big, 0.6 * big / 2), 255)
+    img = img.filter(ImageFilter.GaussianBlur(big * 0.6)).resize((s, s), Image.LANCZOS)
+    out = Image.merge("RGBA", (Image.new("L", (s, s), 255),) * 3 + (img,))
+    out.save(f"{OUT}/scribble_ring.png", optimize=True)
+
+
 FIRST_SET = (paper, torn_edge, tape, halftone, grain, scribble_outline, underline)
 SECOND_SET = (map_paper, marker_stroke, dash_stroke, star, pin, sticky_note, stain)
+THIRD_SET = (scribble_ring,)
 
 if __name__ == "__main__":
     wanted = set(sys.argv[2:])
-    for f in FIRST_SET + SECOND_SET:
+    for f in FIRST_SET + SECOND_SET + THIRD_SET:
         if not wanted or f.__name__ in wanted:
             f()
             print("ok", f.__name__)

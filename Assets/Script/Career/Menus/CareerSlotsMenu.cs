@@ -212,7 +212,7 @@ namespace YARG.Career.Menus
             var shade = CareerMenus.NewImage("Shadow", frame.transform, new Color(0, 0, 0, 0.35f));
             GarageDays.Stretch(shade.rectTransform, 5, -7, -5, 7);
             shade.transform.SetAsFirstSibling();
-            var photo = GarageDays.VenuePhoto(tier);
+            var photo = GarageDays.VenuePhoto(tier, save.Seed);
             var pic = CareerMenus.NewImage("Photo", frame.transform, photo != null ? Color.white : GarageDays.Charcoal);
             pic.sprite = photo;
             pic.preserveAspect = photo != null;

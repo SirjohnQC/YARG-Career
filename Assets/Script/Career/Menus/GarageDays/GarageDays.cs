@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using YARG.Career.Progression;
 using YARG.Core.Logging;
 
 namespace YARG.Career.Menus
@@ -41,11 +42,52 @@ namespace YARG.Career.Menus
         /// <summary>Typewriter face, for long reads (story beats, messages).</summary>
         public static TMP_FontAsset TypeFont => _typeFont ??= LoadFont("SpecialElite-Regular");
 
-        /// <summary>The photo for a tier (0-based index; file Venues/venue_&lt;index+1&gt;), or null if there's none.</summary>
-        public static Sprite VenuePhoto(int tierIndex)
+        /// <summary>
+        /// The photo for a tier (0-based index), or null if there's none. When versions exist
+        /// (Venues/venue_&lt;n&gt;_a, _b, ...) the band's seed picks one, the same every time for that band;
+        /// otherwise the plain Venues/venue_&lt;n&gt;.
+        /// </summary>
+        public static Sprite VenuePhoto(int tierIndex, int seed)
         {
-            return tierIndex < 0 ? null : LoadSprite("Venues/venue_" + (tierIndex + 1));
+            if (tierIndex < 0)
+            {
+                return null;
+            }
+            var versions = VenueVersions(tierIndex + 1);
+            int pick = VenueVariants.Pick(seed, tierIndex, versions.Count);
+            return pick >= 0 ? versions[pick] : LoadSprite("Venues/venue_" + (tierIndex + 1));
         }
+
+        private static Dictionary<int, List<Sprite>> _venueVersions;
+
+        /// <summary>A venue's photo versions (1-based venue), in letter order.</summary>
+        private static List<Sprite> VenueVersions(int venue)
+        {
+            if (_venueVersions == null)
+            {
+                _venueVersions = new Dictionary<int, List<Sprite>>();
+                var found = new List<(int Venue, char Letter, Sprite Sprite)>();
+                foreach (var sprite in Resources.LoadAll<Sprite>(Root + "Venues"))
+                {
+                    if (VenueVariants.TryParse(sprite.name, out int v, out char letter))
+                    {
+                        found.Add((v, letter, sprite));
+                    }
+                }
+                found.Sort((a, b) => a.Venue != b.Venue ? a.Venue.CompareTo(b.Venue) : a.Letter.CompareTo(b.Letter));
+                foreach (var (v, _, sprite) in found)
+                {
+                    if (!_venueVersions.TryGetValue(v, out var list))
+                    {
+                        _venueVersions[v] = list = new List<Sprite>();
+                    }
+                    list.Add(sprite);
+                }
+            }
+            return _venueVersions.TryGetValue(venue, out var versions) ? versions : NoVersions;
+        }
+
+        private static readonly List<Sprite> NoVersions = new();
 
         /// <summary>A sprite from the theme folder, or null (logged once) if it's missing.</summary>
         public static Sprite LoadSprite(string name)
@@ -294,7 +336,8 @@ namespace YARG.Career.Menus
             var edge = Img("TornEdge", root, "paper_torn_edge", Color.white, Color.clear);
             CareerMenus.Place(edge.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -6), new Vector2(0, 30));
 
-            Corner(Tape(root, -38f), new Vector2(0, 1), new Vector2(40, -10));
+            // Bottom-left, not top-left: a top-left tape would cover the "CAREER MODE" label above the map.
+            Corner(Tape(root, 38f), new Vector2(0, 0), new Vector2(40, 10));
             Corner(Tape(root, 36f), new Vector2(1, 1), new Vector2(-40, -10));
             return root;
         }
@@ -378,8 +421,7 @@ namespace YARG.Career.Menus
         public static RectTransform YouAreHere(Transform parent)
         {
             var root = CareerMenus.NewRect("YouAreHere", parent);
-            var ring = Img("Ring", root, "scribble_outline", Red, Color.clear, Image.Type.Sliced);
-            Stretch(ring.rectTransform, -18, -18, -18, -18);
+            // Text only: the red circle is the selection mark, so a second ring here would read as selected.
             var mark = Hand(root, "x  you are here", 30, Red);
             mark.alignment = TextAlignmentOptions.Left;
             mark.rectTransform.anchorMin = mark.rectTransform.anchorMax = new Vector2(1, 0);

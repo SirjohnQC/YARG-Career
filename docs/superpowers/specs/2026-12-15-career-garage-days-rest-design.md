@@ -153,3 +153,11 @@ its licence file next to it and the README updated.
 
 Exact coordinates, curve control points, sizes, tilts, colours within the palette, animation timings,
 chapter-tag wording, whether the rename dialog is skinned. Each call is ledgered.
+
+## Addendum — after the first playtest (owner-approved, 2026-12-15)
+
+- **Map selection** is a red hand-drawn circle (`scribble_ring.png`) around the venue photo only, not a dark frame around the whole pin. "x you are here" is text only, so it never reads as a second selection.
+- **Map tape** sits bottom-left and top-right, so nothing covers the "CAREER MODE" label.
+- **Story dialogs** select their first button as soon as the text arrives, so Confirm works on a controller or keyboard without pressing Up or Down first.
+- **Venue photo versions**: a venue may ship `venue_<n>_<letter>` versions. Each band sees one version per venue, picked from its existing save seed (random across bands, fixed per band). With no versions, the plain `venue_<n>` is used. No new save fields. Import with `YARG.Career/tools/import_venue_photos.py`.
+- **Setlist preview**: resting on a song for 0.6 s plays its preview, faded in at YARG's preview volume (0 turns it off). Moving to another row fades it out; playing a song or leaving the menu cuts it. The locked encore stays silent, and nothing plays while a dialog is open.
