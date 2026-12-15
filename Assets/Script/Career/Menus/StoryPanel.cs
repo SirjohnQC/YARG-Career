@@ -36,6 +36,10 @@ namespace YARG.Career.Menus
 
             var dialog = DialogManager.Instance.ShowMessage(title, WaitingText);
             dialog.ClearButtons();
+            // A zine page with the venue's photo; "The band is talking..." in marker while the writer works.
+            string caption = save != null && tierIndex >= 0 && tierIndex < save.Tiers.Count ? save.Tiers[tierIndex].Name : "";
+            DialogSkin.Apply(dialog, GarageDays.VenuePhoto(tierIndex), caption, story: true);
+            DialogSkin.StartWaiting(dialog);
 
             string text;
             try
@@ -83,11 +87,8 @@ namespace YARG.Career.Menus
             {
                 text = "The band has nothing to say right now.";
             }
+            DialogSkin.StopWaiting(dialog);
             dialog.Message.text = text;
-            if (text.Length > 700)
-            {
-                dialog.Message.fontSize = Mathf.Min(dialog.Message.fontSize, 24);
-            }
 
             CareerDialogs.AddChoices(dialog, buttons.Length == 0 ? new[] { "Continue" } : buttons);
             return await CareerDialogs.WaitForChoice(dialog, ct);
@@ -139,6 +140,7 @@ namespace YARG.Career.Menus
                 });
                 button.Text.text = labels[i];
             }
+            DialogSkin.StyleButtons(dialog);
             return labels.Length;
         }
 
@@ -159,6 +161,7 @@ namespace YARG.Career.Menus
         {
             await WaitForNoDialog(ct);
             var dialog = DialogManager.Instance.ShowMessage(title, message);
+            DialogSkin.Apply(dialog, null, null, story: false);
             await dialog.WaitUntilClosed();
             ct.ThrowIfCancellationRequested();
         }
@@ -168,6 +171,7 @@ namespace YARG.Career.Menus
         {
             await WaitForNoDialog(ct);
             var dialog = DialogManager.Instance.ShowMessage(title, message);
+            DialogSkin.Apply(dialog, null, null, story: false);
             AddChoices(dialog, options);
             return await WaitForChoice(dialog, ct);
         }
