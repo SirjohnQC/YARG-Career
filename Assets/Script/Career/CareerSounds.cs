@@ -17,6 +17,7 @@ namespace YARG.Career
         Right,
         Select,
         SelectGig,
+        PageTurn,
     }
 
     /// <summary>
@@ -38,6 +39,7 @@ namespace YARG.Career
             { CareerSound.Right, "guitar_noise_music_right" },
             { CareerSound.Select, "select" },
             { CareerSound.SelectGig, "selecting_gig" },
+            { CareerSound.PageTurn, "page_turn" },
         };
 
         private static readonly Dictionary<string, StemMixer> Loaded = new(StringComparer.OrdinalIgnoreCase);
