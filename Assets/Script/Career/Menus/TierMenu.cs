@@ -4,7 +4,11 @@ using System.Linq;
 using Cysharp.Threading.Tasks;
 using YARG.Career.Model;
 using YARG.Career.Progression;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
 using YARG.Core.Logging;
+using YARG.Menu.Navigation;
 using YARG.Player;
 
 namespace YARG.Career.Menus
@@ -33,9 +37,65 @@ namespace YARG.Career.Menus
 
         private CareerTier Tier => _save.Tiers[_tier];
 
+        private const float RowHeight = 62f;
+        private const float RowGap = 6f;
+        private const float SeparatorHeight = 26f;
+
+        private TextMeshProUGUI _banner;
+        private RectTransform _viewport;
+        private RectTransform _content;
+        private RectTransform _photoSlot;
+        private int _photoTier = -1;
+
+        protected override void BuildContent(string title)
+        {
+            GarageBackdrop.Create(transform, "<color=#A13B30>03</color> / THE SETLIST");
+
+            var sheet = GarageDays.PaperSheet(transform, 1f);
+            GarageDays.At(sheet, 60, 170, 1150, 760);
+
+            _banner = GarageDays.TitleBanner(sheet, "");
+            GarageDays.At((RectTransform) _banner.transform.parent, -24, 36, 700, 112);
+
+            // The setlist: a clipped viewport that scrolls (wheel, or following the selection).
+            _viewport = CareerMenus.NewRect("Viewport", sheet);
+            GarageDays.At(_viewport, 70, 165, 1010, 500);
+            _viewport.gameObject.AddComponent<RectMask2D>();
+            _content = CareerMenus.NewRect("Content", _viewport);
+            _content.anchorMin = new Vector2(0, 1);
+            _content.anchorMax = new Vector2(1, 1);
+            _content.pivot = new Vector2(0.5f, 1);
+            _content.offsetMin = _content.offsetMax = Vector2.zero;
+            var scroll = _viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = _viewport;
+            scroll.content = _content;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 40f;
+            // The viewport needs a raycast target to take the wheel; an invisible one.
+            CareerMenus.NewImage("WheelCatcher", _viewport, Color.clear).transform.SetAsFirstSibling();
+            GarageDays.Stretch((RectTransform) _viewport.GetChild(0));
+
+            var status = GarageDays.Hand(sheet, "", 28, GarageDays.Red);
+            status.alignment = TextAlignmentOptions.MidlineRight;
+            GarageDays.At(status.rectTransform, 560, 680, 520, 40);
+            var progress = GarageDays.InkProgress(sheet, out var fill);
+            GarageDays.At(progress, 70, 698, 470, 10);
+
+            _photoSlot = CareerMenus.NewRect("Photo", transform);
+            GarageDays.At(_photoSlot, 1300, 190, 560, 600);
+            _photoSlot.localRotation = Quaternion.Euler(0, 0, -2f);
+
+            var note = GarageDays.StickyNote(transform, 2.5f, out var noteText);
+            GarageDays.At(note, 1320, 800, 440, 170);
+            UseStatusViews(status, progress, fill, noteText);
+
+            Group.SelectionChanged += (selected, _) => ScrollTo(selected);
+        }
+
         protected override void OnShown()
         {
-            ClearRows();
+            ClearSetlist();
             if (_save == null || _save.Tiers.Count == 0)
             {
                 SetStatus("No career loaded.");
@@ -48,36 +108,132 @@ namespace YARG.Career.Menus
 
         private void Render(int select)
         {
-            ClearRows();
+            ClearSetlist();
             var tier = Tier;
             SetStatus($"Tier {_tier + 1}: {tier.Name}");
-
-            foreach (var song in tier.Songs)
+            if (_banner != null)
             {
-                var s = song;
-                AddRow(SongLabel(s), () => Play(s, false), SongDetails(s));
+                _banner.text = tier.Name;
+            }
+            ShowPhoto();
+
+            float y = 0f;
+            for (int i = 0; i < tier.Songs.Count; i++)
+            {
+                var s = tier.Songs[i];
+                AddSong($"{i + 1}. {SongLabel(s)}", s, () => Play(s, false), SongDetails(s), ref y);
             }
 
             var encore = tier.Encore;
             if (encore != null)
             {
+                var dash = GarageDays.Img("EncoreLine", _content, "dash_stroke",
+                    new Color(GarageDays.DarkText.r, GarageDays.DarkText.g, GarageDays.DarkText.b, 0.55f),
+                    new Color(GarageDays.DarkText.r, GarageDays.DarkText.g, GarageDays.DarkText.b, 0.35f), Image.Type.Tiled);
+                CareerMenus.Place(dash.rectTransform, new Vector2(0, 1), new Vector2(1, 1),
+                    new Vector2(12, -y - SeparatorHeight / 2f - 3f), new Vector2(-12, -y - SeparatorHeight / 2f + 3f));
+                y += SeparatorHeight;
+
                 if (CareerProgress.IsEncoreUnlocked(tier))
                 {
-                    AddRow("Encore: " + SongLabel(encore), () => Play(encore, true), "<b>Encore</b>\n\n" + SongDetails(encore));
+                    AddSong("Encore: " + SongLabel(encore), encore, () => Play(encore, true), SongDetails(encore), ref y);
                 }
                 else
                 {
-                    AddRow("Encore: Locked", () => EncoreLocked().Forget(),
-                        $"<b>Encore</b>\n\nPass all {tier.Songs.Count} songs to unlock it.", dimmed: true);
+                    var row = AddSong("Encore: ???", null, () => { if (!Busy) EncoreLocked().Forget(); },
+                        $"Encore\nPass all {tier.Songs.Count} songs to unlock it.", ref y);
+                    row.Label.alpha = 0.45f;
+                    var stamp = GarageDays.Stamp(row.Stars, "LOCKED", -6f);
+                    GarageDays.Stretch((RectTransform) stamp.transform.parent, 30, -4, 20, -4);
                 }
             }
+            _content.sizeDelta = new Vector2(0, y);
+            _content.anchoredPosition = Vector2.zero;
+
             SelectRow(select);
+            ScrollTo(Group.SelectedBehaviour);
+        }
+
+        private (TextMeshProUGUI Label, RectTransform Stars) AddSong(string label, TierSong song, Action confirm,
+            string details, ref float y)
+        {
+            var row = GarageControl.SetlistRow(_content, label, out var text, out var starsSlot);
+            text.text = label;
+            var rect = (RectTransform) row.transform;
+            CareerMenus.Place(rect, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -y - RowHeight), new Vector2(-24, -y));
+            if (song != null && song.Passed)
+            {
+                var stars = GarageDays.Stars(starsSlot, song.BestStars, 5, 30);
+                stars.anchorMin = stars.anchorMax = new Vector2(1, 0.5f);
+                stars.pivot = new Vector2(1, 0.5f);
+                stars.anchoredPosition = Vector2.zero;
+            }
+            row.OnConfirm = confirm;
+            AddNavigatable(row, details);
+            y += RowHeight + RowGap;
+            return (text, starsSlot);
+        }
+
+        /// <summary>Keeps the selected row inside the viewport.</summary>
+        private void ScrollTo(NavigatableBehaviour selected)
+        {
+            if (_viewport == null || _content == null || selected == null || selected.transform.parent != _content)
+            {
+                return;
+            }
+            var rect = (RectTransform) selected.transform;
+            float top = -rect.offsetMax.y;
+            float bottom = -rect.offsetMin.y;
+            float view = _viewport.rect.height;
+            float offset = _content.anchoredPosition.y;
+            if (top - RowGap < offset)
+            {
+                offset = top - RowGap;
+            }
+            else if (bottom + RowGap > offset + view)
+            {
+                offset = bottom + RowGap - view;
+            }
+            offset = Mathf.Clamp(offset, 0f, Mathf.Max(0f, _content.sizeDelta.y - view));
+            _content.anchoredPosition = new Vector2(0, offset);
+        }
+
+        private void ShowPhoto()
+        {
+            if (_photoSlot == null || (_photoTier == _tier && _photoSlot.childCount > 0))
+            {
+                return;
+            }
+            _photoTier = _tier;
+            foreach (Transform child in _photoSlot)
+            {
+                Destroy(child.gameObject);
+            }
+            var polaroid = GarageDays.Polaroid(_photoSlot, GarageDays.VenuePhoto(_tier), Tier.Name);
+            GarageDays.Stretch(polaroid);
+            var tape = GarageDays.Tape(polaroid, 5f);
+            tape.anchorMin = tape.anchorMax = new Vector2(0.5f, 1f);
+            tape.anchoredPosition = new Vector2(0, 4);
+        }
+
+        private void ClearSetlist()
+        {
+            ClearRows();
+            if (_content == null)
+            {
+                return;
+            }
+            foreach (Transform child in _content)
+            {
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
+            _content.DetachChildren();
         }
 
         private static string SongLabel(TierSong song)
         {
-            string stars = song.Passed ? $" - {song.BestStars} stars" : "";
-            return $"{song.Title} - {song.Artist}{stars}";
+            return $"{song.Title} — {song.Artist}";
         }
 
         private static string SongDetails(TierSong song)
@@ -86,7 +242,7 @@ namespace YARG.Career.Menus
             string best = song.Passed
                 ? $"Best: {song.BestStars} stars, {song.BestAccuracy * 100f:0}% notes hit"
                 : "Not passed yet";
-            return $"<b>{song.Title}</b>\n{song.Artist}{year}\n\n{best}";
+            return $"{song.Artist}{year}\n{best}";
         }
 
         private async UniTaskVoid OpenFlow()
