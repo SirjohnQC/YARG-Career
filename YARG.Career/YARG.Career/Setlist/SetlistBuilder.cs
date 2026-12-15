@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using YARG.Career.Model;
+using YARG.Career.Progression;
 
 namespace YARG.Career.Setlist
 {
@@ -60,18 +61,7 @@ namespace YARG.Career.Setlist
             }
 
             var sorted = Prepare(eligible);
-            var used = new HashSet<string>();
-            foreach (var t in save.Tiers)
-            {
-                foreach (var s in t.Songs)
-                {
-                    used.Add(s.SongHash);
-                }
-                if (t.Encore != null)
-                {
-                    used.Add(t.Encore.SongHash);
-                }
-            }
+            var used = UsedHashes(save);
 
             int replaced = 0;
             for (int i = 0; i < tierCount; i++)
@@ -94,21 +84,14 @@ namespace YARG.Career.Setlist
                         continue;
                     }
 
-                    var candidates = bucket.Where(c => !used.Contains(c.Hash) && libraryHashes.Contains(c.Hash)).ToList();
-                    if (candidates.Count == 0)
+                    var pick = PickCandidate(bucket, used, libraryHashes, rng);
+                    if (pick == null)
                     {
                         continue;
                     }
 
-                    var pick = candidates[rng.Next(candidates.Count)];
+                    Overwrite(slot, pick);
                     used.Add(pick.Hash);
-                    slot.SongHash = pick.Hash;
-                    slot.Title = pick.Title;
-                    slot.Artist = pick.Artist;
-                    slot.Year = pick.Year;
-                    slot.DifficultyScore = pick.Score;
-                    slot.BestStars = 0;
-                    slot.BestAccuracy = 0;
                     replaced++;
                     changed = true;
                 }
@@ -119,6 +102,85 @@ namespace YARG.Career.Setlist
                 }
             }
             return replaced;
+        }
+
+        /// <summary>True while this setlist spot still has its one reroll.</summary>
+        public static bool CanReroll(CareerSave save, int tierIndex, TierSong slot)
+        {
+            return slot != null && !slot.Rerolled && tierIndex >= 0 && tierIndex < save.Tiers.Count;
+        }
+
+        /// <summary>
+        /// Swaps <paramref name="slot"/> for an unused song from the same difficulty bucket, once per spot.
+        /// The old song's results (and fame) are gone; the venue's encore and completion are kept, so nothing re-locks.
+        /// Returns false and changes nothing when the spot was already rerolled or no song is free.
+        /// </summary>
+        public static bool Reroll(CareerSave save, int tierIndex, TierSong slot, ISet<string> libraryHashes,
+            IReadOnlyList<ScoredSong> eligible, Random rng)
+        {
+            if (!CanReroll(save, tierIndex, slot))
+            {
+                return false;
+            }
+
+            var sorted = Prepare(eligible);
+            var pick = PickCandidate(Bucket(sorted, tierIndex, save.Tiers.Count), UsedHashes(save), libraryHashes, rng);
+            if (pick == null)
+            {
+                return false;
+            }
+
+            var tier = save.Tiers[tierIndex];
+            if (CareerProgress.IsEncoreUnlocked(tier))
+            {
+                tier.EncoreKeptOpen = true;
+            }
+            if (CareerProgress.IsTierComplete(tier))
+            {
+                tier.CompletedKept = true;
+            }
+
+            Overwrite(slot, pick);
+            slot.Passed = false;
+            slot.Rerolled = true;
+            tier.Songs = tier.Songs.OrderBy(s => s.DifficultyScore).ToList();
+            return true;
+        }
+
+        private static HashSet<string> UsedHashes(CareerSave save)
+        {
+            var used = new HashSet<string>();
+            foreach (var t in save.Tiers)
+            {
+                foreach (var s in t.Songs)
+                {
+                    used.Add(s.SongHash);
+                }
+                if (t.Encore != null)
+                {
+                    used.Add(t.Encore.SongHash);
+                }
+            }
+            return used;
+        }
+
+        private static ScoredSong? PickCandidate(List<ScoredSong> bucket, HashSet<string> used, ISet<string> libraryHashes, Random rng)
+        {
+            var candidates = bucket.Where(c => !used.Contains(c.Hash) && libraryHashes.Contains(c.Hash)).ToList();
+            return candidates.Count == 0 ? null : candidates[rng.Next(candidates.Count)];
+        }
+
+        /// <summary>Puts <paramref name="pick"/> in the spot and clears the old song's results.</summary>
+        private static void Overwrite(TierSong slot, ScoredSong pick)
+        {
+            slot.SongHash = pick.Hash;
+            slot.Title = pick.Title;
+            slot.Artist = pick.Artist;
+            slot.Year = pick.Year;
+            slot.DifficultyScore = pick.Score;
+            slot.BestStars = 0;
+            slot.BestExactStars = 0;
+            slot.BestAccuracy = 0;
         }
 
         private static List<ScoredSong> Prepare(IReadOnlyList<ScoredSong> eligible)

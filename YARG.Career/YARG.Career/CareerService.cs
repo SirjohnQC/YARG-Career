@@ -112,6 +112,23 @@ namespace YARG.Career
             return replaced;
         }
 
+        /// <summary>Uses <paramref name="slot"/>'s one reroll; saves when a new song was picked.</summary>
+        public async Task<bool> RerollAsync(CareerSave s, int tierIndex, TierSong slot, IProgress<float> progress, CancellationToken ct)
+        {
+            if (!SetlistBuilder.CanReroll(s, tierIndex, slot))
+            {
+                return false;
+            }
+            var hashes = _lib.AllHashes();
+            var eligible = await _lib.GetEligibleAsync(s.Instrument, s.Difficulty, progress, ct);
+            bool changed = SetlistBuilder.Reroll(s, tierIndex, slot, hashes, eligible, new Random());
+            if (changed)
+            {
+                _store.Save(s);
+            }
+            return changed;
+        }
+
         public AttemptOutcome Record(CareerSave s, AttemptRecord a)
         {
             var ev = CareerProgress.Record(s, a);
