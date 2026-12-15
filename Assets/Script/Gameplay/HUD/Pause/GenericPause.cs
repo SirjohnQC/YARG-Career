@@ -89,6 +89,12 @@ namespace YARG.Gameplay.HUD
 
         public void OpenQuickSettings()
         {
+            // CAREER: quick settings (global NoFail setting) are not available during a career gig
+            if (CareerSession.Active)
+            {
+                return;
+            }
+
             PauseMenuManager.PushMenu(PauseMenuManager.Menu.QuickSettings);
         }
     }
