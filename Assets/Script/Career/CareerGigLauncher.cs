@@ -189,7 +189,7 @@ namespace YARG.Career
             try
             {
                 CareerRuntime.EnsureInitialized();
-                CareerSession.LastEvent = CareerRuntime.Service.Record(save, attempt);
+                CareerSession.LastEvent = CareerRuntime.Service.Record(save, attempt).Progress;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

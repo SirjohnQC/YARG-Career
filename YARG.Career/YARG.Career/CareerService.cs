@@ -112,9 +112,9 @@ namespace YARG.Career
             return replaced;
         }
 
-        public ProgressEvent Record(CareerSave s, AttemptRecord a)
+        public AttemptOutcome Record(CareerSave s, AttemptRecord a)
         {
-            var ev = CareerProgress.RecordAttempt(s, a);
+            var ev = CareerProgress.Record(s, a);
             _store.Save(s);
             return ev;
         }

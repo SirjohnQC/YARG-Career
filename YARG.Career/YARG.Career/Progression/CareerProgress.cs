@@ -12,6 +12,30 @@ namespace YARG.Career.Progression
         CareerCompleted,
     }
 
+    public enum FameEvent
+    {
+        None,
+        /// <summary>The encore was passed, but the band lacks the fame for the next venue.</summary>
+        Wall,
+        /// <summary>The band's fame just reached the waiting venue, which is now open.</summary>
+        Reached,
+    }
+
+    public readonly struct AttemptOutcome
+    {
+        public readonly ProgressEvent Progress;
+        public readonly FameEvent Fame;
+        /// <summary>The venue a <see cref="FameEvent.Reached"/> opened; -1 otherwise.</summary>
+        public readonly int ReachedTier;
+
+        public AttemptOutcome(ProgressEvent progress, FameEvent fame = FameEvent.None, int reachedTier = -1)
+        {
+            Progress = progress;
+            Fame = fame;
+            ReachedTier = reachedTier;
+        }
+    }
+
     public static class CareerProgress
     {
         public static bool IsEncoreUnlocked(CareerTier t)
@@ -58,6 +82,11 @@ namespace YARG.Career.Progression
 
         public static ProgressEvent RecordAttempt(CareerSave save, AttemptRecord a)
         {
+            return Record(save, a).Progress;
+        }
+
+        public static AttemptOutcome Record(CareerSave save, AttemptRecord a)
+        {
             if (a.TierIndex < 0 || a.TierIndex >= save.Tiers.Count)
             {
                 throw new ArgumentException($"Unknown tier index {a.TierIndex}.", nameof(a));
@@ -95,7 +124,7 @@ namespace YARG.Career.Progression
 
             if (!a.Passed)
             {
-                return ProgressEvent.None;
+                return new AttemptOutcome(ProgressEvent.None);
             }
 
             bool wasPassed = song.Passed;
@@ -103,26 +132,38 @@ namespace YARG.Career.Progression
 
             song.Passed = true;
             song.BestStars = Math.Max(song.BestStars, a.Stars);
+            song.BestExactStars = Math.Max(song.BestExactStars, a.ExactStars);
             song.BestAccuracy = Math.Max(song.BestAccuracy, a.Accuracy);
 
-            if (a.IsEncore)
+            if (a.IsEncore && !wasPassed)
             {
-                if (wasPassed)
-                {
-                    return ProgressEvent.None;
-                }
                 int next = a.TierIndex + 1;
                 if (next >= save.Tiers.Count)
                 {
-                    return ProgressEvent.CareerCompleted;
+                    return new AttemptOutcome(ProgressEvent.CareerCompleted);
+                }
+                if (Fame.Applies(save) && Fame.BandFame(save) < Fame.Required(save, next))
+                {
+                    return new AttemptOutcome(ProgressEvent.TierCompleted, FameEvent.Wall);
                 }
                 save.Tiers[next].Unlocked = true;
-                return ProgressEvent.TierCompleted;
+                return new AttemptOutcome(ProgressEvent.TierCompleted);
             }
 
-            return !encoreWasUnlocked && IsEncoreUnlocked(tier)
+            var progress = !a.IsEncore && !encoreWasUnlocked && IsEncoreUnlocked(tier)
                 ? ProgressEvent.EncoreUnlocked
                 : ProgressEvent.None;
+
+            if (Fame.Applies(save))
+            {
+                int waiting = Fame.WaitingTier(save);
+                if (waiting >= 0 && Fame.BandFame(save) >= Fame.Required(save, waiting))
+                {
+                    save.Tiers[waiting].Unlocked = true;
+                    return new AttemptOutcome(progress, FameEvent.Reached, waiting);
+                }
+            }
+            return new AttemptOutcome(progress);
         }
     }
 }

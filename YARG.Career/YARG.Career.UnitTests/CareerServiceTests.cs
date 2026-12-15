@@ -127,7 +127,7 @@ namespace YARG.Career.UnitTests
             {
                 TierIndex = 0, SongHash = song.SongHash, Title = song.Title, Passed = true, Stars = 3, Accuracy = 0.9f, At = DateTime.UtcNow,
             });
-            Assert.That(ev, Is.EqualTo(ProgressEvent.None));
+            Assert.That(ev.Progress, Is.EqualTo(ProgressEvent.None));
             Assert.That(store.Load(1).Story.History.Count, Is.EqualTo(1));
 
             svc.Record(save, new AttemptRecord
