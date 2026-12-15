@@ -16,12 +16,12 @@ namespace YARG.Career.Progression
     {
         public static bool IsEncoreUnlocked(CareerTier t)
         {
-            return t.Songs.Count > 0 && t.Songs.All(s => s.Passed);
+            return t.EncoreKeptOpen || (t.Songs.Count > 0 && t.Songs.All(s => s.Passed));
         }
 
         public static bool IsTierComplete(CareerTier t)
         {
-            return IsEncoreUnlocked(t) && t.Encore != null && t.Encore.Passed;
+            return t.CompletedKept || (IsEncoreUnlocked(t) && t.Encore != null && t.Encore.Passed);
         }
 
         public static int TotalStars(CareerSave s)

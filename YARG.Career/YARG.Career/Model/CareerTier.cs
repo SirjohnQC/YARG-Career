@@ -11,5 +11,11 @@ namespace YARG.Career.Model
         public List<TierSong> Songs = new List<TierSong>();
         public TierSong Encore;
         public bool Unlocked;
+
+        /// <summary>Set by a reroll so an encore that was open stays open.</summary>
+        public bool EncoreKeptOpen;
+
+        /// <summary>Set by a reroll so a tier that was complete stays complete.</summary>
+        public bool CompletedKept;
     }
 }
