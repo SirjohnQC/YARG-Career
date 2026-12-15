@@ -1,4 +1,5 @@
 ﻿using System;
+using YARG.Career; // CAREER:
 using YARG.Core.Input;
 using YARG.Core.Logging;
 using YARG.Menu.Navigation;
@@ -44,6 +45,12 @@ namespace YARG.Gameplay.HUD
 
         public void TogglePractice()
         {
+            // CAREER: practice mode (and its speed control) is not available during a career gig
+            if (CareerSession.Active)
+            {
+                return;
+            }
+
             GlobalVariables.State.IsPractice = !GlobalVariables.State.IsPractice;
             GlobalVariables.State.SavedInputTime = GameManager.InputTime;
             PauseMenuManager.Restart();

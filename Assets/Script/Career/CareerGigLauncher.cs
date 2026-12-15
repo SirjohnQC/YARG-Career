@@ -185,22 +185,42 @@ namespace YARG.Career
                 return;
             }
 
+            bool isFail = menu.GetComponent<YARG.Gameplay.HUD.FailPause>() != null;
+            var expected = isFail
+                ? new[] { "Enable No Fail and Resume", "Enable No Fail and Restart", "Practice Mode", "Restart", "Back to Library" }
+                : new[] { "Practice", "Settings" };
+            var found = new System.Collections.Generic.HashSet<string>();
+
             foreach (var t in menu.GetComponentsInChildren<Transform>(true))
             {
                 switch (t.name)
                 {
+                    // No-fail, practice (speed control) and the quick settings (global NoFail setting) are off-limits.
                     case "Enable No Fail and Resume":
                     case "Enable No Fail and Restart":
+                    case "Practice Mode":
                     case "Practice":
+                    case "Settings":
                         t.gameObject.SetActive(false);
+                        found.Add(t.name);
                         break;
                     case "Restart":
                         Relabel(t, "Retry");
+                        found.Add(t.name);
                         break;
                     case "Back to Library":
                     case "Back To Library":
                         Relabel(t, "Back to venue");
+                        found.Add("Back to Library");
                         break;
+                }
+            }
+
+            foreach (var name in expected)
+            {
+                if (!found.Contains(name))
+                {
+                    YargLogger.LogWarning($"Career: pause control \"{name}\" not found in {menu.name}; was it renamed?");
                 }
             }
         }
