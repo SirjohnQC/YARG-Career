@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Cysharp.Threading.Tasks;
+using TMPro;
+using UnityEngine;
 using YARG.Career.Model;
 using YARG.Career.Persistence;
 using YARG.Career.Progression;
@@ -12,12 +14,56 @@ using YARG.Menu.Navigation;
 
 namespace YARG.Career.Menus
 {
-    /// <summary>The three career slots: Empty (start a new career), a career, or a damaged save.</summary>
+    /// <summary>
+    /// The three career slots as taped index cards: Empty (start a new career), a career, or a damaged save.
+    /// </summary>
     public class CareerSlotsMenu : CareerMenuBase
     {
         private readonly CareerSave[] _saves = new CareerSave[CareerStore.SlotCount];
         private readonly SlotState[] _states = new SlotState[CareerStore.SlotCount];
         private string _initError;
+
+        private readonly GarageControl[] _cards = new GarageControl[CareerStore.SlotCount];
+        private readonly TextMeshProUGUI[] _cardTitles = new TextMeshProUGUI[CareerStore.SlotCount];
+        private readonly TextMeshProUGUI[] _cardBodies = new TextMeshProUGUI[CareerStore.SlotCount];
+        private readonly RectTransform[] _cardThumbs = new RectTransform[CareerStore.SlotCount];
+        private readonly RectTransform[] _cardExtras = new RectTransform[CareerStore.SlotCount];
+        private static readonly float[] CardTilts = { -2f, 1f, -1f };
+
+        protected override void BuildContent(string title)
+        {
+            GarageBackdrop.Create(transform, "<color=#A13B30>00</color> / THE LINEUP");
+
+            var banner = GarageDays.TitleBanner(transform, "PICK YOUR BAND.");
+            GarageDays.At((RectTransform) banner.transform.parent, 60, 170, 760, 112);
+
+            for (int i = 0; i < CareerStore.SlotCount; i++)
+            {
+                int index = i;
+                var card = GarageControl.IndexCard(transform, $"Slot {i + 1}", out _cardTitles[i], out _cardBodies[i],
+                    out _cardThumbs[i]);
+                var rect = (RectTransform) card.transform;
+                GarageDays.At(rect, 80 + (i % 3) * 620, 310, 520, 560);
+                rect.localRotation = Quaternion.Euler(0, 0, CardTilts[i % CardTilts.Length]);
+                _cardExtras[i] = CareerMenus.NewRect("Extras", rect);
+                GarageDays.Stretch(_cardExtras[i]);
+                card.OnLeft = () => Guarded(() => Group.SelectAt(Mathf.Max(0, index - 1)));
+                card.OnRight = () => Guarded(() => Group.SelectAt(Mathf.Min(CareerStore.SlotCount - 1, index + 1)));
+                _cards[i] = card;
+            }
+
+            var status = GarageDays.Hand(transform, "", 30, GarageDays.Paper);
+            status.alignment = TextAlignmentOptions.MidlineLeft;
+            status.textWrappingMode = TextWrappingModes.Normal;
+            GarageDays.At(status.rectTransform, 80, 900, 1300, 44);
+            UseStatusViews(status, null, null, null);
+
+            var hint = GarageDays.Hand(transform, "Yellow: delete a band", 26,
+                new Color(GarageDays.Paper.r, GarageDays.Paper.g, GarageDays.Paper.b, 0.6f));
+            hint.alignment = TextAlignmentOptions.MidlineLeft;
+            hint.rectTransform.localRotation = Quaternion.Euler(0, 0, -2f);
+            GarageDays.At(hint.rectTransform, 80, 950, 600, 40);
+        }
 
         protected override void OnShown()
         {
@@ -29,6 +75,10 @@ namespace YARG.Career.Menus
         {
             var entries = base.BuildScheme();
             entries.Add(new NavigationScheme.Entry(MenuAction.Yellow, "Menu.Common.Delete", () => DeleteSelected()));
+            entries.Add(new NavigationScheme.Entry(MenuAction.Left,
+                "Menu.Common.Previous", () => (Group.SelectedBehaviour as GarageControl)?.OnLeft?.Invoke()));
+            entries.Add(new NavigationScheme.Entry(MenuAction.Right,
+                "Menu.Common.Next", () => (Group.SelectedBehaviour as GarageControl)?.OnRight?.Invoke()));
             return entries;
         }
 
@@ -52,9 +102,11 @@ namespace YARG.Career.Menus
                 YargLogger.LogException(e, "Career: failed to start career mode");
                 _initError = "Career mode couldn't start: " + e.Message;
                 SetStatus(_initError);
+                ShowCards(false);
                 return;
             }
 
+            ShowCards(true);
             var store = Store();
             for (int slot = 1; slot <= CareerStore.SlotCount; slot++)
             {
@@ -79,32 +131,120 @@ namespace YARG.Career.Menus
                 }
 
                 int captured = slot;
+                ResetCard(i);
                 switch (_states[i])
                 {
                     case SlotState.Empty:
-                        AddRow($"Slot {slot}: Empty", () => NewCareer(captured), "Start a new career here.");
+                        FillEmpty(i);
+                        _cards[i].OnConfirm = () => Guarded(() => NewCareer(captured));
                         break;
                     case SlotState.Ok:
-                        AddRow(CareerFlow.SlotLabel(slot, _saves[i]), () => Open(captured), Describe(_saves[i]));
+                        FillCareer(i, _saves[i]);
+                        _cards[i].OnConfirm = () => Guarded(() => Open(captured));
                         break;
                     default:
-                        AddRow($"Slot {slot}: Damaged save", () => Damaged(captured).Forget(),
-                            "This save can't be read. It may be in use by another program, or broken.\n\n" +
-                            "Select it to retry or delete it.");
+                        FillDamaged(i);
+                        _cards[i].OnConfirm = () => Guarded(() => Damaged(captured).Forget());
                         break;
                 }
+                AddNavigatable(_cards[i], null);
             }
             SelectRow(select);
         }
 
-        private static string Describe(CareerSave save)
+        private void ShowCards(bool visible)
         {
-            int tier = save.CurrentTierIndex;
-            return $"<b>{save.BandName}</b>\n\n" +
-                   $"{CareerFlow.InstrumentName(save.Instrument)} on {CareerFlow.DifficultyName(save.Difficulty)}\n" +
-                   $"Tier {tier + 1} of {save.Tiers.Count}: {save.Tiers[tier].Name}\n" +
-                   $"{CareerProgress.TotalStars(save)} stars\n\n" +
-                   "Yellow: delete this career.";
+            foreach (var card in _cards)
+            {
+                if (card != null)
+                {
+                    card.gameObject.SetActive(visible);
+                }
+            }
+        }
+
+        private void ResetCard(int i)
+        {
+            foreach (Transform child in _cardExtras[i])
+            {
+                Destroy(child.gameObject);
+            }
+            foreach (Transform child in _cardThumbs[i])
+            {
+                Destroy(child.gameObject);
+            }
+            _cardTitles[i].color = GarageDays.DarkText;
+            _cardBodies[i].color = GarageDays.DarkText;
+        }
+
+        private void FillEmpty(int i)
+        {
+            _cardTitles[i].text = "EMPTY";
+            _cardTitles[i].color = GarageDays.Olive;
+            _cardBodies[i].text = $"Slot {i + 1}\nstart a band here";
+            _cardBodies[i].color = GarageDays.Olive;
+        }
+
+        private void FillCareer(int i, CareerSave save)
+        {
+            int tier = CareerFlow.ClampTier(save, save.CurrentTierIndex);
+            _cardTitles[i].text = save.BandName;
+            _cardBodies[i].text =
+                $"{CareerFlow.InstrumentName(save.Instrument)} · {CareerFlow.DifficultyName(save.Difficulty)}\n" +
+                $"Venue {tier + 1} of {save.Tiers.Count}:\n{save.Tiers[tier].Name}";
+
+            // Total stars, inked at the bottom-left.
+            var stars = GarageDays.Stars(_cardExtras[i], 1, 1, 40);
+            stars.anchorMin = stars.anchorMax = new Vector2(0, 0);
+            stars.pivot = new Vector2(0, 0);
+            stars.anchoredPosition = new Vector2(92, 40);
+            var count = GarageDays.Hand(_cardExtras[i], CareerProgress.TotalStars(save).ToString(), 44, GarageDays.Red);
+            count.alignment = TextAlignmentOptions.MidlineLeft;
+            count.rectTransform.anchorMin = count.rectTransform.anchorMax = new Vector2(0, 0);
+            count.rectTransform.pivot = new Vector2(0, 0);
+            count.rectTransform.sizeDelta = new Vector2(160, 52);
+            count.rectTransform.anchoredPosition = new Vector2(142, 32);
+
+            // A tiny snapshot of where the band is playing now.
+            var frame = CareerMenus.NewImage("Snapshot", _cardThumbs[i], GarageDays.PhotoWhite);
+            GarageDays.Stretch(frame.rectTransform);
+            frame.rectTransform.localRotation = Quaternion.Euler(0, 0, 4f);
+            var shade = CareerMenus.NewImage("Shadow", frame.transform, new Color(0, 0, 0, 0.35f));
+            GarageDays.Stretch(shade.rectTransform, 5, -7, -5, 7);
+            shade.transform.SetAsFirstSibling();
+            var photo = GarageDays.VenuePhoto(tier);
+            var pic = CareerMenus.NewImage("Photo", frame.transform, photo != null ? Color.white : GarageDays.Charcoal);
+            pic.sprite = photo;
+            pic.preserveAspect = photo != null;
+            GarageDays.Stretch(pic.rectTransform, 10, 34, 10, 10);
+            var tape = GarageDays.Tape(frame.transform, -10f);
+            tape.sizeDelta = new Vector2(90, 32);
+            tape.anchorMin = tape.anchorMax = new Vector2(0.5f, 1f);
+            tape.anchoredPosition = new Vector2(0, 2);
+        }
+
+        private void FillDamaged(int i)
+        {
+            _cardTitles[i].text = $"Slot {i + 1}";
+            _cardBodies[i].text = "This save can't be read.\nIt may be in use, or broken.\nPress to retry or delete it.";
+            var stain = GarageDays.Img("Stain", _cardExtras[i], "stain", new Color(1f, 1f, 1f, 0.85f), Color.clear);
+            stain.rectTransform.anchorMin = stain.rectTransform.anchorMax = new Vector2(0.62f, 0.45f);
+            stain.rectTransform.sizeDelta = new Vector2(340, 340);
+            stain.rectTransform.localRotation = Quaternion.Euler(0, 0, 25f);
+            var stamp = GarageDays.Stamp(_cardExtras[i], "DAMAGED", -12f);
+            var root = (RectTransform) stamp.transform.parent;
+            root.anchorMin = root.anchorMax = new Vector2(0.5f, 0f);
+            root.sizeDelta = new Vector2(300, 84);
+            root.anchoredPosition = new Vector2(0, 90);
+        }
+
+        /// <summary>Runs an input action unless a dialog or delete is in progress.</summary>
+        private void Guarded(Action action)
+        {
+            if (!Busy)
+            {
+                action();
+            }
         }
 
         private void NewCareer(int slot)
