@@ -2,7 +2,9 @@ using System;
 using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using YARG.Career.Model;
 using YARG.Career.Story;
 using YARG.Core.Logging;
@@ -22,7 +24,8 @@ namespace YARG.Career.Menus
         public const string WaitingText = "The band is talking…";
 
         /// <summary>
-        /// Tells a beat and returns the index of the button the player picked. The save must not be
+        /// Tells a beat and returns the index of the button the player picked, or -1 if the dialog was
+        /// dismissed any other way (callers treat -1 as Later/Back, never as the first choice). The save must not be
         /// changed by anyone while this runs (the writer may read it off the main thread).
         /// Throws <see cref="OperationCanceledException"/> if <paramref name="ct"/> is cancelled.
         /// </summary>
@@ -72,7 +75,8 @@ namespace YARG.Career.Menus
             }
             if (dialog == null)
             {
-                return 0;
+                // Destroyed from outside: a dismissal, never a choice.
+                return -1;
             }
 
             if (string.IsNullOrWhiteSpace(text))
@@ -168,31 +172,49 @@ namespace YARG.Career.Menus
             return await WaitForChoice(dialog, ct);
         }
 
-        /// <summary>A list to pick from (with YARG's Close button); returns the picked index, or -1.</summary>
-        public static async UniTask<int> ListAsync(string title, CancellationToken ct, params string[] options)
-        {
-            await WaitForNoDialog(ct);
-            int choice = -1;
-            var dialog = DialogManager.Instance.ShowList(title);
-            for (int i = 0; i < options.Length; i++)
-            {
-                int index = i;
-                dialog.AddListButton(options[i], () => choice = index);
-            }
-            await dialog.WaitUntilClosed();
-            ct.ThrowIfCancellationRequested();
-            return choice;
-        }
-
         /// <summary>YARG's text-entry dialog; returns the entered text, or null if cancelled.</summary>
         public static async UniTask<string> TextAsync(string title, CancellationToken ct)
         {
             await WaitForNoDialog(ct);
             string entered = null;
             var dialog = DialogManager.Instance.ShowRenameDialog(title, value => entered = value);
+            await LeaveTextFieldUnfocused(dialog);
             await dialog.WaitUntilClosed();
             ct.ThrowIfCancellationRequested();
             return entered;
+        }
+
+        /// <summary>
+        /// ShowRenameDialog focuses its text field (on the next LateUpdate), and while it is focused
+        /// TextFieldNavigationDisabler pushes an empty navigation scheme, so a controller-only player
+        /// could not reach Cancel or Confirm. Once the field has taken focus, deselect it: the dialog's
+        /// buttons stay navigable, and a keyboard player can still click into the field to type.
+        /// </summary>
+        private static async UniTask LeaveTextFieldUnfocused(Dialog dialog)
+        {
+            var field = dialog.GetComponentInChildren<TMP_InputField>(true);
+            if (field == null)
+            {
+                return;
+            }
+
+            for (int frame = 0; frame < 5 && dialog != null && dialog.gameObject.activeSelf; frame++)
+            {
+                await UniTask.Yield(PlayerLoopTiming.PostLateUpdate);
+                if (dialog == null || field == null)
+                {
+                    return;
+                }
+                if (field.isFocused)
+                {
+                    field.DeactivateInputField();
+                    if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == field.gameObject)
+                    {
+                        EventSystem.current.SetSelectedGameObject(null);
+                    }
+                    return;
+                }
+            }
         }
     }
 }

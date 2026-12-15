@@ -53,6 +53,14 @@ namespace YARG.Career.Menus
                 var header = Instantiate(CareerMenus.HeaderTemplate, transform, false);
                 header.name = "Header";
                 SetHeaderText(header, title);
+
+                // The cloned back button still calls ProfileList's CloseMenu (a plain PopMenu). Replace its
+                // event so a click goes through Back(), which respects Busy (stories, saves in flight).
+                foreach (var button in header.GetComponentsInChildren<Button>(true))
+                {
+                    button.onClick = new Button.ButtonClickedEvent();
+                    button.onClick.AddListener(Back);
+                }
             }
             else
             {

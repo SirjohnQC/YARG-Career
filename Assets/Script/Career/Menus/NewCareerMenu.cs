@@ -51,15 +51,17 @@ namespace YARG.Career.Menus
                 ? $"Player: {player.Profile.Name}"
                 : "No player connected. Connect a profile in Profiles first.";
 
+            // Instrument and difficulty cycle on confirm (no list dialog, so a controller works everywhere).
+            // The band name has a default and sits below Start, so the first row isn't a text dialog.
             string band = CareerFlow.CleanBandName(_bandName);
-            AddRow($"Band: {band}", () => EditName().Forget(), "Your band's name.\n\n" + playerLine);
-            AddRow($"Instrument: {CareerFlow.InstrumentName(_instrument)}", () => PickInstrument().Forget(),
-                "Guitar or bass.\n\n" + playerLine);
-            AddRow($"Difficulty: {CareerFlow.DifficultyName(_difficulty)}", () => PickDifficulty().Forget(),
-                "Songs are picked from your library at this difficulty.\n\n" + playerLine);
+            AddRow($"Instrument: {CareerFlow.InstrumentName(_instrument)}", CycleInstrument,
+                "Guitar or bass. Press to change.\n\n" + playerLine);
+            AddRow($"Difficulty: {CareerFlow.DifficultyName(_difficulty)}", CycleDifficulty,
+                "Songs are picked from your library at this difficulty. Press to change.\n\n" + playerLine);
             AddRow("Start career", () => Create().Forget(),
                 $"Slot {_slot}\n{band}\n{CareerFlow.InstrumentName(_instrument)} on {CareerFlow.DifficultyName(_difficulty)}\n\n" +
                 playerLine);
+            AddRow($"Band: {band}", () => EditName().Forget(), "Your band's name. Press to rename.\n\n" + playerLine);
             SelectRow(select);
         }
 
@@ -82,55 +84,37 @@ namespace YARG.Career.Menus
             {
                 Busy = false;
             }
-            Refresh(0);
+            Refresh(BandRow);
         }
 
-        private async UniTaskVoid PickInstrument()
+        private const int InstrumentRow = 0;
+        private const int DifficultyRow = 1;
+        private const int BandRow = 3;
+
+        private void CycleInstrument()
         {
-            Busy = true;
-            try
-            {
-                var options = CareerFlow.OfferedInstruments;
-                int choice = await CareerDialogs.ListAsync("Instrument", Lifetime,
-                    options.Select(CareerFlow.InstrumentName).ToArray());
-                if (choice >= 0)
-                {
-                    _instrument = options[choice];
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            finally
-            {
-                Busy = false;
-            }
-            Refresh(1);
+            _instrument = Next(CareerFlow.OfferedInstruments, _instrument);
+            Refresh(InstrumentRow);
         }
 
-        private async UniTaskVoid PickDifficulty()
+        private void CycleDifficulty()
         {
-            Busy = true;
-            try
+            _difficulty = Next(CareerFlow.OfferedDifficulties, _difficulty);
+            Refresh(DifficultyRow);
+        }
+
+        private static T Next<T>(System.Collections.Generic.IReadOnlyList<T> options, T current)
+        {
+            int index = 0;
+            for (int i = 0; i < options.Count; i++)
             {
-                var options = CareerFlow.OfferedDifficulties;
-                int choice = await CareerDialogs.ListAsync("Difficulty", Lifetime,
-                    options.Select(CareerFlow.DifficultyName).ToArray());
-                if (choice >= 0)
+                if (Equals(options[i], current))
                 {
-                    _difficulty = options[choice];
+                    index = (i + 1) % options.Count;
+                    break;
                 }
             }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            finally
-            {
-                Busy = false;
-            }
-            Refresh(2);
+            return options[index];
         }
 
         private async UniTaskVoid Create()
