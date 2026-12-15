@@ -41,6 +41,21 @@ namespace YARG.Career.Progression
             return total;
         }
 
+        /// <summary>
+        /// True when the band has tried <paramref name="song"/> at this venue and never passed it.
+        /// Read from the attempt history, so saves made before this existed show their fails too.
+        /// </summary>
+        public static bool HasFailed(CareerSave save, int tierIndex, TierSong song)
+        {
+            if (save?.Story?.History == null || song == null || song.Passed)
+            {
+                return false;
+            }
+            bool isEncore = tierIndex >= 0 && tierIndex < save.Tiers.Count && save.Tiers[tierIndex].Encore == song;
+            return save.Story.History.Any(h => h != null && h.TierIndex == tierIndex && h.IsEncore == isEncore
+                && h.SongHash == song.SongHash);
+        }
+
         public static ProgressEvent RecordAttempt(CareerSave save, AttemptRecord a)
         {
             if (a.TierIndex < 0 || a.TierIndex >= save.Tiers.Count)

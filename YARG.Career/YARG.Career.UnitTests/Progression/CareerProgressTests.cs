@@ -43,6 +43,39 @@ namespace YARG.Career.UnitTests.Progression
         }
 
         [Test]
+        public void HasFailed_TrueOnlyForTriedButUnpassedSongs()
+        {
+            var save = MakeSave(2);
+            var tier = save.Tiers[0];
+            Assert.That(CareerProgress.HasFailed(save, 0, tier.Songs[0]), Is.False, "never played");
+
+            CareerProgress.RecordAttempt(save, Att(0, "t0s0", false));
+            Assert.That(CareerProgress.HasFailed(save, 0, tier.Songs[0]), Is.True, "failed once");
+            Assert.That(CareerProgress.HasFailed(save, 0, tier.Songs[1]), Is.False, "other song untouched");
+
+            CareerProgress.RecordAttempt(save, Att(0, "t0s0", true));
+            Assert.That(CareerProgress.HasFailed(save, 0, tier.Songs[0]), Is.False, "passed later");
+
+            CareerProgress.RecordAttempt(save, Att(0, "t0s0", false));
+            Assert.That(CareerProgress.HasFailed(save, 0, tier.Songs[0]), Is.False, "passed songs keep their stars");
+        }
+
+        [Test]
+        public void HasFailed_MatchesTierAndEncore()
+        {
+            var save = MakeSave(2);
+            save.Tiers[1].Unlocked = true;
+            save.Tiers[1].Songs[0].SongHash = "t0s0";
+            save.Tiers[0].Encore.SongHash = "t0s0";
+
+            CareerProgress.RecordAttempt(save, Att(0, "t0s0", false));
+            Assert.That(CareerProgress.HasFailed(save, 0, save.Tiers[0].Songs[0]), Is.True);
+            Assert.That(CareerProgress.HasFailed(save, 1, save.Tiers[1].Songs[0]), Is.False, "same song, other venue");
+            Assert.That(CareerProgress.HasFailed(save, 0, save.Tiers[0].Encore), Is.False, "same song as encore");
+            Assert.That(CareerProgress.HasFailed(save, 0, null), Is.False);
+        }
+
+        [Test]
         public void FailedAttempt_RecordedInHistory_NotPassed_ReturnsNone()
         {
             var save = MakeSave(2);

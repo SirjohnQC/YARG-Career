@@ -205,6 +205,11 @@ namespace YARG.Career.Menus
                 stars.pivot = new Vector2(1, 0.5f);
                 stars.anchoredPosition = Vector2.zero;
             }
+            else if (CareerProgress.HasFailed(_save, _tier, song))
+            {
+                var stamp = GarageDays.Stamp(starsSlot, "FAILED", -6f);
+                GarageDays.Stretch((RectTransform) stamp.transform.parent, 30, -4, 20, -4);
+            }
             row.OnConfirm = confirm;
             if (song != null)
             {
@@ -278,12 +283,12 @@ namespace YARG.Career.Menus
             return $"{song.Title} — {song.Artist}";
         }
 
-        private static string SongDetails(TierSong song)
+        private string SongDetails(TierSong song)
         {
             string year = string.IsNullOrEmpty(song.Year) ? "" : $" ({song.Year})";
             string best = song.Passed
                 ? $"Best: {song.BestStars} stars, {song.BestAccuracy * 100f:0}% notes hit"
-                : "Not passed yet";
+                : CareerProgress.HasFailed(_save, _tier, song) ? "Failed: not passed yet" : "Not passed yet";
             return $"{song.Artist}{year}\n{best}";
         }
 
