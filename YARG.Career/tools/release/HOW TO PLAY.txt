@@ -1,0 +1,32 @@
+YARG CAREER - HOW TO PLAY
+=========================
+
+A career mode for YARG (Yet Another Rhythm Game): play your way up from the
+garage to the arena, venue by venue, with encores, fame and a story told by
+your band's manager.
+
+1. Unzip this folder anywhere (Desktop, Documents, a games drive...).
+
+2. Get some songs. The easiest way:
+   - Install YARC Launcher from https://yarg.in
+   - In the launcher, download the official setlist (it's free).
+   Career mode finds the launcher's songs on its own.
+   (Or add your own song folders in YARG: Settings -> Songs.)
+
+3. Double-click "Play Career.bat".
+   If Windows shows "Windows protected your PC", click "More info" and then
+   "Run anyway". The game isn't signed, that's all.
+
+4. In the main menu, pick Career, make a band, and play.
+
+Good to know
+- Your career saves live in the "career-data" folder next to the game.
+  Keep it if you move or update the game.
+- Optional: the story can be written live by a local AI. Install Ollama
+  (https://ollama.com) and run:  ollama pull hermes3:8b
+  Without it, the manager still talks; the lines are just less varied.
+- A guitar controller, keyboard or gamepad all work. Set them up in YARG
+  when it asks for a profile.
+
+This is an unofficial fork of YARG and is not affiliated with YARC.
+License: LGPL-3.0. Source code: https://github.com/SirjohnQC/YARG-Career
