@@ -102,6 +102,22 @@ A venue already unlocked stays unlocked; the wall is only checked when an encore
 - **Manager.** The story writer already creates a manager at career start; the new moments only need a guard
   that falls back to a generic "your manager" when the cast has none (old or edited saves).
 
+## Song reroll (added and approved 2026-12-15)
+
+- On a venue's setlist, **each song spot gets one reroll, encore included**: swap a song you don't want for
+  another. Used is used; the spot's new song can't be rerolled again.
+- The replacement is an unused song from the **same difficulty bucket**, picked the way
+  `SetlistBuilder.ReplaceMissing` already picks (reuse it, so a venue never gets easier). If the bucket has
+  no unused song, the reroll is unavailable for that spot.
+- The new song starts unplayed: no pass, no best stars, **no fame**. Fame on the old song is lost.
+- **Nothing already earned re-locks.** An open encore or an open next venue stays open even if the swap drops
+  fame below the bar or leaves a song unpassed. (The old song's attempts stay in the story history.)
+- Rerolls work on **every difficulty**, Easy included.
+- *My call:* the save marks the spot as rerolled (a flag on `TierSong`, carried to the replacement). On the
+  setlist, the reroll is a help-bar action on the selected song, asking for a confirm that says what you'll
+  lose ("Swap this song? Its 46 fame goes with it."). A used spot shows a small "rerolled" mark in Garage
+  Days style.
+
 ## Story (decided)
 
 - Every story prompt gets the band's **reputation**, a plain word the writer can use for tone. It comes
