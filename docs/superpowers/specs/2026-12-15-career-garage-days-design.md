@@ -130,8 +130,10 @@ Input #BFB49B.
 
 Folder: `Assets/Resources/Career/GarageDays/` (decorative assets separate from scripts).
 
+- Supplied by the owner (generated in Nano Banana / Imagen from a prompt Claude wrote; owner's choice):
+  - `polaroid_garage.png` — garage rehearsal room, square, photo only (the kit draws the Polaroid frame);
+    downscaled to ~1024² on import. The builder uses a flat placeholder until it arrives.
 - Generated (ComfyUI, Qwen Image 2.1), post-processed to size and to the palette:
-  - `polaroid_garage.png` — garage rehearsal room (amps, drum kit, string lights, concrete), warm faded film look, ~1024².
   - `paper.png` — tileable cream paper grain, `paper_torn_edge.png` — torn edge strip (alpha).
   - `tape.png` — masking-tape piece (alpha), `halftone.png` and `grain.png` — tileable overlays.
   - `scribble_outline.png` — hand-drawn rectangle outline for focus (9-sliced), `underline.png` — red marker stroke.
