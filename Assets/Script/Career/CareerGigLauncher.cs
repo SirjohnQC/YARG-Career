@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using YARG.Career.Model;
 using YARG.Career.Progression;
 using YARG.Core;
@@ -81,6 +82,27 @@ namespace YARG.Career
             return true;
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void HookSceneLoads()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        /// <summary>
+        /// A new run of the gig (Retry from the fail menu reloads the gameplay scene) supersedes a failed
+        /// attempt from an earlier run: that fail stays recorded, but it is not narrated when the player
+        /// then quits without a new result.
+        /// </summary>
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.buildIndex == (int) SceneIndex.Gameplay && CareerSession.Active &&
+                CareerSession.PendingReaction != null && !CareerSession.PendingReaction.Passed)
+            {
+                CareerSession.PendingReaction = null;
+            }
+        }
+
         /// <summary>Puts the profile's own instrument, difficulty and modifiers back. Safe to call repeatedly.</summary>
         public static void RestoreProfile()
         {
@@ -116,6 +138,7 @@ namespace YARG.Career
             if (save != null)
             {
                 CareerSession.ReturnSave = save;
+                CareerSession.ReturnTierIndex = CareerSession.TierIndex;
                 CareerSession.ReturnToCareer = true;
             }
             Finish();

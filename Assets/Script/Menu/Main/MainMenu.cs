@@ -73,6 +73,12 @@ namespace YARG.Menu.Main
             menu.gameObject.SetActive(true);
         }
 
+        // CAREER: opens the career slots
+        public void Career()
+        {
+            MenuManager.Instance.PushMenu(MenuManager.Menu.CareerSlots);
+        }
+
         public void Practice()
         {
             var menu = MenuManager.Instance.PushMenu(MenuManager.Menu.MusicLibrary, false);

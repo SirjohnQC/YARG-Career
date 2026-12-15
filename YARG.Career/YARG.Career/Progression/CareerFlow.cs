@@ -1,0 +1,149 @@
+using System;
+using System.Linq;
+using YARG.Career.Model;
+using YARG.Career.Setlist;
+using YARG.Core;
+using CoreDifficulty = YARG.Core.Difficulty;
+
+namespace YARG.Career.Progression
+{
+    /// <summary>What the Tier menu does after the SongReaction when the player comes back from a gig.</summary>
+    public enum ReturnStep
+    {
+        /// <summary>Stay on the Tier menu.</summary>
+        StayOnTier,
+        /// <summary>Tell the EncoreIntro, then offer to launch the encore (or "Later").</summary>
+        EncoreIntro,
+        /// <summary>Tell the TierOutro, then go back to the Tier Map.</summary>
+        TierOutroThenMap,
+        /// <summary>Tell the final outro, then go back to the career slots.</summary>
+        FinalOutroThenSlots,
+    }
+
+    public class ReturnPlan
+    {
+        public bool ShowReaction;
+        public int TierIndex;
+        public ReturnStep Step;
+    }
+
+    /// <summary>Pure decisions and labels for the career menus.</summary>
+    public static class CareerFlow
+    {
+        /// <summary>The difficulties a new career can use, easiest first.</summary>
+        public static readonly CoreDifficulty[] OfferedDifficulties =
+        {
+            CoreDifficulty.Easy,
+            CoreDifficulty.Medium,
+            CoreDifficulty.Hard,
+            CoreDifficulty.Expert,
+        };
+
+        /// <summary>The instruments a new career can use.</summary>
+        public static readonly Instrument[] OfferedInstruments =
+        {
+            Instrument.FiveFretGuitar,
+            Instrument.FiveFretBass,
+        };
+
+        public static int MinSongs => TierLayout.MinTiers * TierLayout.SongsPerTier;
+
+        public static string InstrumentName(Instrument instrument)
+        {
+            return instrument == Instrument.FiveFretBass ? "Bass" : "Guitar";
+        }
+
+        public static string DifficultyName(CoreDifficulty difficulty)
+        {
+            return difficulty.ToString();
+        }
+
+        public static string NotEnoughSongsMessage(Instrument instrument, CoreDifficulty difficulty)
+        {
+            return $"Add at least {MinSongs} songs charted for {InstrumentName(instrument)} on {DifficultyName(difficulty)}";
+        }
+
+        /// <summary>Trims a band name; blank becomes the default.</summary>
+        public static string CleanBandName(string? name)
+        {
+            const string fallback = "The Garage Band";
+            const int max = 40;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return fallback;
+            }
+            string trimmed = name!.Trim();
+            return trimmed.Length > max ? trimmed.Substring(0, max).TrimEnd() : trimmed;
+        }
+
+        /// <summary>
+        /// Decides the return-from-gig flow. The reaction is narrated when there is one; the event picks
+        /// what follows. The tier comes from the attempt when there is one, else from the gig's tier.
+        /// </summary>
+        public static ReturnPlan PlanReturn(AttemptRecord? reaction, ProgressEvent ev, int gigTierIndex)
+        {
+            var plan = new ReturnPlan
+            {
+                ShowReaction = reaction != null,
+                TierIndex = reaction != null ? reaction.TierIndex : gigTierIndex,
+            };
+
+            switch (ev)
+            {
+                case ProgressEvent.EncoreUnlocked:
+                    plan.Step = ReturnStep.EncoreIntro;
+                    break;
+                case ProgressEvent.TierCompleted:
+                    plan.Step = ReturnStep.TierOutroThenMap;
+                    break;
+                case ProgressEvent.CareerCompleted:
+                    plan.Step = ReturnStep.FinalOutroThenSlots;
+                    break;
+                default:
+                    plan.Step = ReturnStep.StayOnTier;
+                    break;
+            }
+
+            // An event without an attempt can't happen (events come from Record), but never act on one blindly.
+            if (reaction == null)
+            {
+                plan.Step = ReturnStep.StayOnTier;
+            }
+            return plan;
+        }
+
+        /// <summary>True until a TierIntro has been told for this tier (first visit only).</summary>
+        public static bool NeedsTierIntro(CareerSave save, int tierIndex)
+        {
+            return !save.Story.Beats.Any(b => b.Kind == StoryBeatKind.TierIntro && b.TierIndex == tierIndex);
+        }
+
+        public static int TierStars(CareerTier tier)
+        {
+            int total = tier.Songs.Sum(s => s.BestStars);
+            if (tier.Encore != null)
+            {
+                total += tier.Encore.BestStars;
+            }
+            return total;
+        }
+
+        /// <summary>Clamps a tier index into the save's range.</summary>
+        public static int ClampTier(CareerSave save, int tierIndex)
+        {
+            if (save.Tiers.Count == 0)
+            {
+                return 0;
+            }
+            return Math.Max(0, Math.Min(tierIndex, save.Tiers.Count - 1));
+        }
+
+        /// <summary>One-line label for an occupied career slot.</summary>
+        public static string SlotLabel(int slot, CareerSave save)
+        {
+            int tier = save.CurrentTierIndex;
+            string tierName = save.Tiers.Count > 0 ? save.Tiers[tier].Name : "";
+            return $"Slot {slot}: {save.BandName} - Tier {tier + 1}/{save.Tiers.Count} {tierName} - {CareerProgress.TotalStars(save)} stars";
+        }
+    }
+}

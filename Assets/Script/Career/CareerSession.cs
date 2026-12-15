@@ -23,6 +23,9 @@ namespace YARG.Career
         /// <summary>The save to reopen when ReturnToCareer is set.</summary>
         public static CareerSave ReturnSave { get; set; }
 
+        /// <summary>The tier of the gig that just ended, for reopening the Tier menu.</summary>
+        public static int ReturnTierIndex { get; set; }
+
         /// <summary>The attempt to narrate as a SongReaction beat, or null.</summary>
         public static AttemptRecord PendingReaction { get; set; }
 
@@ -51,6 +54,7 @@ namespace YARG.Career
         {
             ReturnToCareer = false;
             ReturnSave = null;
+            ReturnTierIndex = 0;
             PendingReaction = null;
             LastEvent = ProgressEvent.None;
         }

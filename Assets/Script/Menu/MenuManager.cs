@@ -17,6 +17,12 @@ namespace YARG.Menu
             ProfileList,
             ProfileInfo,
             History,
+
+            // CAREER: career mode menus (appended so existing values keep their numbers)
+            CareerSlots,
+            NewCareer,
+            CareerTierMap,
+            CareerTier,
         }
 
         /// <summary>
@@ -41,6 +47,9 @@ namespace YARG.Menu
 
         protected override void SingletonAwake()
         {
+            // CAREER: build the career menus as children before they are collected below
+            YARG.Career.Menus.CareerMenus.Build(transform);
+
             // Convert to dictionary with "Menu" as key
             var children = GetComponentsInChildren<MenuObject>(true);
             _menus = children.ToDictionary(i => i.Menu, i => i);
@@ -50,6 +59,12 @@ namespace YARG.Menu
         {
             // Always push the main menu
             PushMenu(Menu.MainMenu);
+
+            // CAREER: coming back from a career gig reopens the career instead of the last menu
+            if (YARG.Career.Menus.CareerMenus.OpenReturnIfPending(this))
+            {
+                return;
+            }
 
             if (_lastOpenMenu != Menu.None)
             {
