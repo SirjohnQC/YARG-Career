@@ -31,8 +31,6 @@ namespace YARG.Career.Progression
         public bool ManagerWall;
         /// <summary>After the reaction, the manager calls: fame opened <see cref="ReachedTier"/>.</summary>
         public bool ManagerCallback;
-        /// <summary>Show the fame the pass earned on its row.</summary>
-        public bool FameStamp;
         public int ReachedTier = -1;
     }
 
@@ -157,7 +155,6 @@ namespace YARG.Career.Progression
                     plan.Step = ReturnStep.CallbackThenMap;
                 }
             }
-            plan.FameStamp = fameApplies && reaction.Passed && !plan.ManagerCallback;
             return plan;
         }
 

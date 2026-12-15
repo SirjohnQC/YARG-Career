@@ -130,7 +130,6 @@ namespace YARG.Career.UnitTests.Progression
             Assert.That(plan.Step, Is.EqualTo(ReturnStep.CallbackThenMap));
             Assert.That(plan.ManagerCallback, Is.True);
             Assert.That(plan.ReachedTier, Is.EqualTo(1));
-            Assert.That(plan.FameStamp, Is.False);
         }
 
         [Test]
@@ -143,20 +142,11 @@ namespace YARG.Career.UnitTests.Progression
         }
 
         [Test]
-        public void Stamp_OnlyForPassesWhenFameApplies()
-        {
-            var none = new AttemptOutcome(ProgressEvent.None);
-            Assert.That(CareerFlow.PlanReturn(Att(0, true), none, 0, true).FameStamp, Is.True);
-            Assert.That(CareerFlow.PlanReturn(Att(0, false), none, 0, true).FameStamp, Is.False);
-            Assert.That(CareerFlow.PlanReturn(Att(0, true), none, 0, false).FameStamp, Is.False);
-        }
-
-        [Test]
         public void NoReaction_NeverActs()
         {
             var plan = CareerFlow.PlanReturn(null, new AttemptOutcome(ProgressEvent.TierCompleted, FameEvent.Reached, 1), 2, true);
             Assert.That(plan.Step, Is.EqualTo(ReturnStep.StayOnTier));
-            Assert.That(plan.ManagerWall || plan.ManagerCallback || plan.FameStamp, Is.False);
+            Assert.That(plan.ManagerWall || plan.ManagerCallback, Is.False);
             Assert.That(plan.ReachedTier, Is.EqualTo(-1));
             Assert.That(plan.TierIndex, Is.EqualTo(2));
         }

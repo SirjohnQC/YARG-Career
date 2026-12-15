@@ -31,15 +31,13 @@ namespace YARG.Career.Menus
         // Set only when opened on the way back from a gig; consumed by the next open.
         private ReturnPlan _plan;
         private AttemptRecord _reaction;
-        // Fame and the played song's best stars before the gig just recorded, for the fame stamp.
-        private int _fameBefore;
-        private float _bestBefore;
+        // A song to select when the setlist opens (the fame page's "where to get more"); consumed by the next open.
+        private string _selectHash;
 
         public void SetContext(CareerSave save, int tierIndex, ReturnPlan plan, AttemptRecord reaction,
-            int fameBefore = 0, float bestBefore = 0)
+            string selectSongHash = null)
         {
-            _fameBefore = fameBefore;
-            _bestBefore = bestBefore;
+            _selectHash = selectSongHash;
             _save = save;
             _tier = save == null ? 0 : CareerFlow.ClampTier(save, tierIndex);
             _plan = plan;
@@ -65,7 +63,6 @@ namespace YARG.Career.Menus
         private const float LabelInset = 230f;
         private const float FameWidth = 150f;
         private const float RerolledWidth = 96f;
-        private const float StampSeconds = 4f;
 
         private TextMeshProUGUI _banner;
         private RectTransform _viewport;
@@ -161,8 +158,26 @@ namespace YARG.Career.Menus
                 return;
             }
 
-            Render(0);
+            int select = RowOfSong(_selectHash);
+            _selectHash = null;
+            Render(select);
             OpenFlow().Forget();
+        }
+
+        /// <summary>The setlist row of the song with this hash (the encore is the row after the songs), or 0.</summary>
+        private int RowOfSong(string hash)
+        {
+            if (string.IsNullOrEmpty(hash))
+            {
+                return 0;
+            }
+            var tier = Tier;
+            int i = tier.Songs.FindIndex(x => x.SongHash == hash);
+            if (i >= 0)
+            {
+                return i;
+            }
+            return tier.Encore != null && tier.Encore.SongHash == hash ? tier.Songs.Count : 0;
         }
 
         private void Render(int select)
@@ -427,10 +442,6 @@ namespace YARG.Career.Menus
                 {
                     await StoryPanel.TellAsync(_save, StoryBeatKind.ManagerCallback, plan.ReachedTier, null, ManagerTitle(), ct);
                 }
-                if (plan.FameStamp && reaction != null)
-                {
-                    await ShowFameStamp(reaction, ct);
-                }
 
                 switch (plan.Step)
                 {
@@ -493,68 +504,6 @@ namespace YARG.Career.Menus
         private string ManagerTitle()
         {
             return StoryPromptBuilder.Capitalize(StoryPromptBuilder.ManagerName(_save));
-        }
-
-        /// <summary>
-        /// The fame a pass earned, stamped over the setlist: "+N FAME", the stars against the old best, and the
-        /// band's fame against the next venue. Stays until the next menu press or a few seconds.
-        /// </summary>
-        private async UniTask ShowFameStamp(AttemptRecord attempt, CancellationToken ct)
-        {
-            float exact = attempt.ExactStars;
-            int after = Fame.BandFame(_save);
-            int gain = Math.Max(0, after - _fameBefore);
-            bool newBest = exact > _bestBefore;
-            var song = _rowSongs.Values.FirstOrDefault(x => x.SongHash == attempt.SongHash);
-            float best = song != null ? Fame.BestStars(song) : exact;
-
-            string starsLine = !newBest
-                ? $"best {best:0.00}★"
-                : _bestBefore > 0f ? $"{exact:0.00}★ (best was {_bestBefore:0.00}★)" : $"{exact:0.00}★";
-            int goal = Fame.NextGoalTier(_save);
-            string fameLine = goal < 0
-                ? $"Fame {after}"
-                : $"Fame {after} / {Fame.Required(_save, goal)} · {Math.Max(0, Fame.Required(_save, goal) - after)} to go";
-
-            var card = GarageDays.PaperSheet(transform, -3f);
-            GarageDays.At(card, 330, 360, 640, 320);
-            var big = GarageDays.Hand(card, newBest ? $"+{gain} FAME" : "+0 FAME", 84, GarageDays.Red);
-            big.alignment = TextAlignmentOptions.Center;
-            GarageDays.At(big.rectTransform, 20, 30, 600, 110);
-            var line1 = GarageDays.Text("Stars", card, GarageDays.TypeFont, 30, GarageDays.DarkText);
-            line1.text = starsLine;
-            line1.alignment = TextAlignmentOptions.Center;
-            GarageDays.At(line1.rectTransform, 20, 160, 600, 44);
-            var line2 = GarageDays.Text("Total", card, GarageDays.TypeFont, 26, GarageDays.DarkText);
-            line2.text = fameLine;
-            line2.alignment = TextAlignmentOptions.Center;
-            GarageDays.At(line2.rectTransform, 20, 220, 600, 40);
-            if (newBest)
-            {
-                var stamp = GarageDays.Stamp(card, "NEW BEST", 12f);
-                GarageDays.At((RectTransform) stamp.transform.parent, 430, -20, 220, 70);
-            }
-
-            var pressed = new UniTaskCompletionSource();
-            void OnPress(NavigationContext _) => pressed.TrySetResult();
-            Navigator.Instance.NavigationEvent += OnPress;
-            try
-            {
-                await UniTask.WhenAny(pressed.Task,
-                    UniTask.Delay(TimeSpan.FromSeconds(StampSeconds), ignoreTimeScale: true, cancellationToken: ct));
-            }
-            finally
-            {
-                if (Navigator.Instance != null)
-                {
-                    Navigator.Instance.NavigationEvent -= OnPress;
-                }
-                if (card != null)
-                {
-                    Destroy(card.gameObject);
-                }
-            }
-            ct.ThrowIfCancellationRequested();
         }
 
         private void RerollSelected()
