@@ -6,12 +6,12 @@ Approved by the owner 2026-12-15 ("other than that it looks good").
 1. **List navigation sound.** The guitar up/down run on every row of the fame page was too much. All career
    menus now play a quiet click (`UI/menu_tick.wav`) on a single Up/Down press. A held key that auto-repeats
    stays silent. The guitar files stay on disk, unused.
-2. **5 stars + high score.** YARG's "High score!" voice and the venue win sound overlapped. In career the
-   score screen now plays the career sound first. A 5-star (or gold) pass that is also a high score plays
+2. **5 stars + high score.** YARG's "High score!" voice and the venue win sound overlapped. In career, YARG's
+   voice lines (high score, full combo) no longer play at all; the career clip replaces them (owner:
+   "replace the YARG voice line in career"). A 5-star (or gold) pass that is also a high score plays
    one combined line, `winning/five_stars_high_score.mp3`, generated with ElevenLabs (voice Jarnathan, take A;
-   take B is in `D:\YARG-Career\sounds\candidates`). YARG's remaining voice lines (full combo, other players)
-   wait until the career clip ends. If the combined clip is missing, the venue win sound plays instead.
-   The rule is `CareerSoundNames.IsFiveStarHighScore`.
+   take B is in `D:\YARG-Career\sounds\candidates`). Any other pass plays the venue win sound. If the
+   combined clip is missing, the venue win sound plays instead. The rule is `CareerSoundNames.IsFiveStarHighScore`.
 3. **New venue photos.** venue 2–4, versions a/b/c.
 4. **The manager in band talk.** Story dialogs show the manager's face instead of the venue photo; the caption
    is the manager's name. Faces are the owner's five expressions
