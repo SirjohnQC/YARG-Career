@@ -35,6 +35,7 @@ namespace YARG.Career.Menus
 
         // Fame (Medium and up): the meter under the map and the manager's note while a venue waits on fame.
         private FameMeter _meter;
+        private RectTransform _fameTag;
         private RectTransform _managerNote;
         private TextMeshProUGUI _managerText;
         // The venue waiting on fame (its previous encore is passed), or -1.
@@ -325,10 +326,37 @@ namespace YARG.Career.Menus
         {
             _meter = FameMeter.Build(transform, GarageDays.Paper, 820);
             GarageDays.At(_meter.Root, 70, 978, 820, 74);
+            // The meter itself opens the fame page too.
+            Clickable(_meter.Root);
+
+            // A red FAME stamp beside the meter: the visible way to the fame page (Blue still works).
+            var tagText = GarageDays.Stamp(transform, "FAME", -4f);
+            _fameTag = (RectTransform) tagText.transform.parent;
+            GarageDays.At(_fameTag, 905, 982, 150, 64);
+            Clickable(_fameTag);
+            _fameTag.gameObject.SetActive(false);
+        }
+
+        /// <summary>Makes a rect a button (with an invisible hit area) that opens the fame page, unless busy.</summary>
+        private void Clickable(RectTransform rect)
+        {
+            var hit = CareerMenus.NewImage("Hit", rect, Color.clear);
+            hit.raycastTarget = true;
+            hit.transform.SetAsFirstSibling();
+            GarageDays.Stretch(hit.rectTransform);
+            var button = rect.gameObject.AddComponent<UnityEngine.UI.Button>();
+            button.targetGraphic = hit;
+            button.transition = UnityEngine.UI.Selectable.Transition.None;
+            button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None };
+            button.onClick.AddListener(() => Guarded(OpenFame));
         }
 
         private void ShowMeter(bool show)
         {
+            if (_fameTag != null)
+            {
+                _fameTag.gameObject.SetActive(show && Fame.Applies(_save));
+            }
             if (_meter == null)
             {
                 return;
