@@ -128,6 +128,7 @@ namespace YARG.Career.Progression
             }
 
             bool wasPassed = song.Passed;
+            bool tierWasComplete = IsTierComplete(tier); // a rerolled encore of a complete venue is not a first pass
             bool encoreWasUnlocked = IsEncoreUnlocked(tier);
 
             song.Passed = true;
@@ -135,7 +136,7 @@ namespace YARG.Career.Progression
             song.BestExactStars = Math.Max(song.BestExactStars, a.ExactStars);
             song.BestAccuracy = Math.Max(song.BestAccuracy, a.Accuracy);
 
-            if (a.IsEncore && !wasPassed)
+            if (a.IsEncore && !wasPassed && !tierWasComplete)
             {
                 int next = a.TierIndex + 1;
                 if (next >= save.Tiers.Count)

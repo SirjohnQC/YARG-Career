@@ -121,6 +121,67 @@ namespace YARG.Career.UnitTests.Progression
             Assert.That(Fame.BandFame(save), Is.EqualTo(6 * 1 + 6));
         }
 
+        /// <summary>What a reroll does to a passed encore of a complete venue.</summary>
+        private static void RerollEncore(CareerSave save, int t)
+        {
+            var tier = save.Tiers[t];
+            tier.EncoreKeptOpen = true;
+            tier.CompletedKept = true;
+            tier.Encore.Passed = false;
+            tier.Encore.Rerolled = true;
+            tier.Encore.BestStars = 0;
+            tier.Encore.BestExactStars = 0f;
+        }
+
+        [Test]
+        public void RerolledEncorePass_NextVenueOpen_NoWallNoRepeat()
+        {
+            var save = FameTests.MakeSave(3);
+            ClearTier(save, 0, 4f);
+            RerollEncore(save, 0);
+            var outcome = CareerProgress.Record(save, Att(0, "t0e", true, 2f, encore: true));
+            Assert.That(outcome.Progress, Is.EqualTo(ProgressEvent.None));
+            Assert.That(outcome.Fame, Is.EqualTo(FameEvent.None));
+            Assert.That(save.Tiers[1].Unlocked, Is.True);
+        }
+
+        [Test]
+        public void RerolledEncorePass_CanReachWaitingVenue()
+        {
+            var save = FameTests.MakeSave(4);
+            ClearTier(save, 0, 4f);   // 306, opens venue 1
+            var wall = ClearTier(save, 1, 2.5f); // 306 + 78 = 384, venue 2 needs 412
+            Assert.That(wall.Fame, Is.EqualTo(FameEvent.Wall));
+            RerollEncore(save, 0);    // 333
+            var outcome = CareerProgress.Record(save, Att(0, "t0e", true, 5f, encore: true)); // 433
+            Assert.That(outcome.Fame, Is.EqualTo(FameEvent.Reached));
+            Assert.That(outcome.ReachedTier, Is.EqualTo(2));
+            Assert.That(save.Tiers[2].Unlocked, Is.True);
+        }
+
+        [Test]
+        public void RerolledFinalEncorePass_DoesNotCompleteCareerAgain()
+        {
+            var save = FameTests.MakeSave(1);
+            ClearTier(save, 0, 3f);
+            RerollEncore(save, 0);
+            var outcome = CareerProgress.Record(save, Att(0, "t0e", true, 3f, encore: true));
+            Assert.That(outcome.Progress, Is.EqualTo(ProgressEvent.None));
+        }
+
+        [Test]
+        public void OldSave_ReplayBelowWholeStarBest_KeepsFame()
+        {
+            var save = FameTests.MakeSave(2);
+            var song = save.Tiers[0].Songs[0];
+            song.Passed = true;
+            song.BestStars = 4;
+            int before = Fame.BandFame(save);
+            CareerProgress.Record(save, Att(0, "t0s0", true, 3.5f));
+            Assert.That(Fame.BandFame(save), Is.EqualTo(before));
+            Assert.That(Fame.BestStars(song), Is.EqualTo(4f));
+        }
+
         [Test]
         public void LastEncore_CompletesCareerWithoutWall()
         {

@@ -25,14 +25,15 @@ namespace YARG.Career.Progression
             return (int) Math.Round(Curve(stars), MidpointRounding.AwayFromZero);
         }
 
-        /// <summary>A song's best fractional stars; whole stars for results saved before fame; 0 if never passed.</summary>
+        /// <summary>A song's best fractional stars; or the whole-star best saved before fame if higher; 0 if never passed.</summary>
         public static float BestStars(TierSong s)
         {
             if (s == null || !s.Passed)
             {
                 return 0f;
             }
-            return s.BestExactStars > 0f ? s.BestExactStars : s.BestStars;
+            // Max, so a pre-fame whole-star best is never lowered by a later, smaller exact result.
+            return Math.Max(s.BestExactStars, s.BestStars);
         }
 
         public static int BandFame(CareerSave save)
