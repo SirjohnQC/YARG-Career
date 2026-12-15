@@ -78,6 +78,7 @@ namespace YARG.Career
             CareerSession.PendingReaction = null;
             CareerSession.LastEvent = ProgressEvent.None;
             CareerSession.Begin(s, tierIndex, song, encore);
+            YARG.Career.Menus.CareerLoadingStrip.Attach();
             GlobalVariables.Instance.LoadScene(SceneIndex.Gameplay);
             return true;
         }
