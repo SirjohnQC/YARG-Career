@@ -204,7 +204,10 @@ namespace YARG.Career.Menus
             };
         }
 
-        /// <summary>YARG's Up/Down, plus the career sound when the selection actually moves.</summary>
+        /// <summary>
+        /// YARG's Up/Down, plus a quiet tick when the selection actually moves: once per press, silent while a
+        /// held key repeats, so long lists don't chatter.
+        /// </summary>
         private static void Step(bool isRepeat, bool down)
         {
             var group = NavigationGroup.CurrentNavigationGroup;
@@ -221,9 +224,9 @@ namespace YARG.Career.Menus
             {
                 group.SelectPrevious(isRepeat);
             }
-            if (group.SelectedBehaviour != before)
+            if (group.SelectedBehaviour != before && !isRepeat)
             {
-                CareerSounds.Play(down ? CareerSound.Down : CareerSound.Up);
+                CareerSounds.Play(CareerSound.Tick);
             }
         }
 

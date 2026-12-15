@@ -37,9 +37,16 @@ namespace YARG.Career.Menus
 
             var dialog = DialogManager.Instance.ShowMessage(title, WaitingText);
             dialog.ClearButtons();
-            // A zine page with the venue's photo; "The band is talking..." in marker while the writer works.
-            string caption = save != null && tierIndex >= 0 && tierIndex < save.Tiers.Count ? save.Tiers[tierIndex].Name : "";
-            DialogSkin.Apply(dialog, GarageDays.VenuePhoto(tierIndex, save?.Seed ?? 0), caption, story: true);
+            // A zine page with the manager's face for the moment (the venue's photo if the face is missing);
+            // "The band is talking..." in marker while the writer works.
+            var photo = GarageDays.ManagerPhoto(ManagerMoods.For(kind, attempt));
+            string caption = StoryPromptBuilder.Capitalize(StoryPromptBuilder.ManagerName(save));
+            if (photo == null)
+            {
+                photo = GarageDays.VenuePhoto(tierIndex, save?.Seed ?? 0);
+                caption = save != null && tierIndex >= 0 && tierIndex < save.Tiers.Count ? save.Tiers[tierIndex].Name : "";
+            }
+            DialogSkin.Apply(dialog, photo, caption, story: true);
             DialogSkin.StartWaiting(dialog);
 
             string text;

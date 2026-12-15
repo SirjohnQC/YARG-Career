@@ -39,7 +39,7 @@ namespace YARG.Career.Story
             {
                 return false;
             }
-            text = Truncate(text, kind == StoryBeatKind.SongReaction ? StoryLimits.SongReactionText : StoryLimits.DefaultText);
+            text = StoryLimits.Shorten(text, StoryLimits.TextLimit(kind), StoryLimits.MaxSentences(kind));
 
             var result = new StoryBeatResult { Text = text };
 

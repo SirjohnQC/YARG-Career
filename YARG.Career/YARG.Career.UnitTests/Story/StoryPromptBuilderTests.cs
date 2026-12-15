@@ -21,6 +21,21 @@ namespace YARG.Career.UnitTests.Story
             return save;
         }
 
+        [TestCase(StoryBeatKind.CareerIntro, 3)]
+        [TestCase(StoryBeatKind.TierIntro, 3)]
+        [TestCase(StoryBeatKind.SongReaction, 2)]
+        [TestCase(StoryBeatKind.EncoreIntro, 3)]
+        [TestCase(StoryBeatKind.TierOutro, 3)]
+        [TestCase(StoryBeatKind.ManagerWall, 2)]
+        [TestCase(StoryBeatKind.ManagerCallback, 2)]
+        public void Prompt_AsksForOneShortParagraph(StoryBeatKind kind, int sentences)
+        {
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = kind, Save = MakeSave(), TierIndex = 0 });
+            Assert.That(user, Does.Contain("one short paragraph, at most " + sentences + " sentences"));
+            Assert.That(user, Does.Not.Contain("1200"));
+            Assert.That(user, Does.Not.Contain("600 characters"));
+        }
+
         [Test]
         public void Prompt_IncludesOnlyLast5History()
         {

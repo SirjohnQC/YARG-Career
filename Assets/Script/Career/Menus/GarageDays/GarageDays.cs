@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using YARG.Career.Progression;
 using YARG.Core.Logging;
+using YARG.Career.Story;
 
 namespace YARG.Career.Menus
 {
@@ -56,6 +57,12 @@ namespace YARG.Career.Menus
             var versions = VenueVersions(tierIndex + 1);
             int pick = VenueVariants.Pick(seed, tierIndex, versions.Count);
             return pick >= 0 ? versions[pick] : LoadSprite("Venues/venue_" + (tierIndex + 1));
+        }
+
+        /// <summary>The manager's face for a mood (Manager/manager_&lt;mood&gt;), or null if it's missing.</summary>
+        public static Sprite ManagerPhoto(ManagerMood mood)
+        {
+            return LoadSprite("Manager/" + ManagerMoods.SpriteName(mood));
         }
 
         private static Dictionary<int, List<Sprite>> _venueVersions;

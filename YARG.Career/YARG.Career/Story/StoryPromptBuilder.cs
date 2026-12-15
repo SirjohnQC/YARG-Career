@@ -137,32 +137,38 @@ namespace YARG.Career.Story
 
         private static string Instruction(StoryRequest r)
         {
+            return Task(r) + " Keep \"text\" to one short paragraph, at most " + StoryLimits.MaxSentences(r.Kind) +
+                " sentences and under " + StoryLimits.TextLimit(r.Kind) + " characters.";
+        }
+
+        private static string Task(StoryRequest r)
+        {
             switch (r.Kind)
             {
                 case StoryBeatKind.CareerIntro:
-                    return "Task: Write the career intro (up to 1200 characters). Invent the band's origin and members and " +
+                    return "Task: Write the career intro. Invent the band's origin and members and " +
                         "return them in \"band\". In \"newCast\" you MUST introduce a manager and a rival band.";
                 case StoryBeatKind.TierIntro:
-                    return "Task: Write the intro for tonight's show at this venue (up to 1200 characters). \"band\" and \"summary\" must be null.";
+                    return "Task: Write the intro for tonight's show at this venue. \"band\" and \"summary\" must be null.";
                 case StoryBeatKind.SongReaction:
-                    return "Task: React to the song just played (up to 400 characters, 1-3 sentences). " +
+                    return "Task: React to the song just played. " +
                         (r.LastAttempt != null ? "Song just played: " + Describe(r.LastAttempt) + ". " : "") +
                         "\"band\" and \"summary\" must be null.";
                 case StoryBeatKind.EncoreIntro:
-                    return "Task: Write the lead-in to the encore (up to 1200 characters). \"band\" and \"summary\" must be null.";
+                    return "Task: Write the lead-in to the encore. \"band\" and \"summary\" must be null.";
                 case StoryBeatKind.TierOutro:
-                    return "Task: Write the wrap-up of the show (up to 1200 characters), then rewrite the whole story so far " +
+                    return "Task: Write the wrap-up of the show, then rewrite the whole story so far " +
                         "into \"summary\" in at most 120 words. \"band\" must be null.";
                 case StoryBeatKind.ManagerWall:
                 {
                     int gap = System.Math.Max(0, Fame.Required(r.Save, r.TierIndex) - Fame.BandFame(r.Save));
                     return "Task: " + Capitalize(ManagerName(r.Save)) + " tells the band the next venue (" + VenueName(r) +
                         ") won't book them yet; they need about " + gap + " more fame. Go back and tighten up the sets. " +
-                        "Up to 600 characters, in the manager's voice. \"band\" and \"summary\" must be null.";
+                        "In the manager's voice. \"band\" and \"summary\" must be null.";
                 }
                 case StoryBeatKind.ManagerCallback:
                     return "Task: " + Capitalize(ManagerName(r.Save)) + " tells the band that " + VenueName(r) +
-                        " called back: the band's fame got them booked. Up to 600 characters, in the manager's voice. " +
+                        " called back: the band's fame got them booked. In the manager's voice. " +
                         "\"band\" and \"summary\" must be null.";
                 default:
                     return "";

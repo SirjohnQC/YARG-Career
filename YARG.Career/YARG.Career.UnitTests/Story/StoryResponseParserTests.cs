@@ -43,19 +43,33 @@ namespace YARG.Career.UnitTests.Story
         }
 
         [Test]
-        public void Parse_SongReaction_TruncatesTo400()
+        public void Parse_SongReaction_TruncatesTo240()
         {
             var text = new string('a', 600);
             Assert.That(StoryResponseParser.TryParse("{\"text\":\"" + text + "\"}", StoryBeatKind.SongReaction, out var r), Is.True);
-            Assert.That(r.Text.Length, Is.EqualTo(400));
+            Assert.That(r.Text.Length, Is.EqualTo(240));
+        }
+
+        [Test]
+        public void Parse_SongReaction_KeepsTwoSentences()
+        {
+            StoryResponseParser.TryParse("{\"text\":\"One. Two. Three.\\n\\nFour.\"}", StoryBeatKind.SongReaction, out var r);
+            Assert.That(r.Text, Is.EqualTo("One. Two."));
+        }
+
+        [Test]
+        public void Parse_TierIntro_OneParagraphOfThreeSentences()
+        {
+            StoryResponseParser.TryParse("{\"text\":\"One. Two.\\n\\nThree. Four.\"}", StoryBeatKind.TierIntro, out var r);
+            Assert.That(r.Text, Is.EqualTo("One. Two. Three."));
         }
 
         [Test]
         public void Parse_Truncation_CutsAtSentenceEnd()
         {
-            var text = new string('a', 300) + ". " + new string('b', 300);
+            var text = new string('a', 150) + ". " + new string('b', 300);
             StoryResponseParser.TryParse("{\"text\":\"" + text + "\"}", StoryBeatKind.SongReaction, out var r);
-            Assert.That(r.Text.Length, Is.EqualTo(301));
+            Assert.That(r.Text.Length, Is.EqualTo(151));
             Assert.That(r.Text, Does.EndWith("."));
         }
 

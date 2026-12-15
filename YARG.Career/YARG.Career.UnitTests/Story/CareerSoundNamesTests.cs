@@ -107,5 +107,14 @@ namespace YARG.Career.UnitTests.Story
         {
             Assert.That(CareerSoundNames.PickFail(null, "H", "male"), Is.EqualTo("ah_man_male"));
         }
+
+        [TestCase(5, true, true)]
+        [TestCase(6, true, true)]
+        [TestCase(5, false, false)]
+        [TestCase(4, true, false)]
+        public void FiveStarHighScore_OnlyForFiveStarsAndAHighScore(int stars, bool highScore, bool expected)
+        {
+            Assert.That(CareerSoundNames.IsFiveStarHighScore(stars, highScore), Is.EqualTo(expected));
+        }
     }
 }

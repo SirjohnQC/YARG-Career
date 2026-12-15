@@ -71,6 +71,15 @@ namespace YARG.Career.Story
         }
 
         /// <summary>
+        /// Whether a pass gets the one combined "five stars and a new high score" line instead of the venue's win
+        /// sound plus YARG's "High score!" voice, which would talk over each other. Gold stars (6) count.
+        /// </summary>
+        public static bool IsFiveStarHighScore(int stars, bool isHighScore)
+        {
+            return stars >= 5 && isHighScore;
+        }
+
+        /// <summary>
         /// The fail line for <paramref name="songHash"/>. The current failed attempt is expected to be in the
         /// history already, so "again" means two or more failed attempts at this song.
         /// </summary>

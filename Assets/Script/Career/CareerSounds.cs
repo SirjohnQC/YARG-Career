@@ -18,6 +18,8 @@ namespace YARG.Career
         Select,
         SelectGig,
         PageTurn,
+        /// <summary>The quiet click when the selection moves up or down a list.</summary>
+        Tick,
     }
 
     /// <summary>
@@ -40,7 +42,11 @@ namespace YARG.Career
             { CareerSound.Select, "select" },
             { CareerSound.SelectGig, "selecting_gig" },
             { CareerSound.PageTurn, "page_turn" },
+            { CareerSound.Tick, "menu_tick" },
         };
+
+        /// <summary>The line for a 5-star pass that is also a new high score (in winning/).</summary>
+        public const string FiveStarHighScore = "five_stars_high_score";
 
         private static readonly Dictionary<string, StemMixer> Loaded = new(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> Missing = new(StringComparer.OrdinalIgnoreCase);
@@ -67,15 +73,24 @@ namespace YARG.Career
             PlayFile("failing", CareerSoundNames.PickFail(CareerSession.Save?.Story?.History, songHash, Voice));
         }
 
-        /// <summary>The venue's win sound for this star count, if there is one.</summary>
-        public static void PlayWin(int tierIndex, int stars)
+        /// <summary>"Five stars and a new high score!" Returns its length in seconds, or 0 when it didn't play.</summary>
+        public static double PlayFiveStarHighScore()
+        {
+            return PlayFile("winning", FiveStarHighScore);
+        }
+
+        /// <summary>
+        /// The venue's win sound for this star count, if there is one. Returns its length in seconds, or 0 when
+        /// nothing played.
+        /// </summary>
+        public static double PlayWin(int tierIndex, int stars)
         {
             try
             {
                 var dir = Path.Combine(Root, "winning");
                 if (!Directory.Exists(dir))
                 {
-                    return;
+                    return 0;
                 }
                 var names = new List<string>();
                 foreach (var file in Directory.GetFiles(dir))
@@ -86,33 +101,34 @@ namespace YARG.Career
                     }
                 }
                 var pick = CareerSoundNames.PickWin(names, tierIndex, stars);
-                if (pick != null)
-                {
-                    PlayFile("winning", pick);
-                }
+                return pick != null ? PlayFile("winning", pick) : 0;
             }
             catch (Exception e)
             {
                 YargLogger.LogFormatWarning("Career: win sound skipped: {0}", e.Message);
+                return 0;
             }
         }
 
-        private static void PlayFile(string folder, string name)
+        /// <summary>Plays a file from the start; returns its length in seconds, or 0 when it didn't play.</summary>
+        private static double PlayFile(string folder, string name)
         {
             try
             {
                 var mixer = Get(folder, name);
                 if (mixer == null)
                 {
-                    return;
+                    return 0;
                 }
                 mixer.SetVolume(SettingsManager.Settings.SfxVolume.Value);
                 mixer.SetPosition(0);
                 mixer.Play();
+                return mixer.Length;
             }
             catch (Exception e)
             {
                 YargLogger.LogFormatWarning<string, string>("Career: sound {0} skipped: {1}", name, e.Message);
+                return 0;
             }
         }
 

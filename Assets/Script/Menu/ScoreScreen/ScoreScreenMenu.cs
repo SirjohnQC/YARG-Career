@@ -163,6 +163,10 @@ namespace YARG.Menu.ScoreScreen
             {
                 _careerReport = GigReport.Show(transform, song, careerCard.Value.Player, careerCard.Value.Stats);
             }
+            if (CareerSession.Active) // CAREER: career sound first, YARG's voice lines after it
+            {
+                PlayCareerVox(careerCard);
+            }
 
             SetNavigationScheme();
 
@@ -199,12 +203,61 @@ namespace YARG.Menu.ScoreScreen
                 float accuracy = s.TotalNotes > 0 ? (float) s.NotesHit / s.TotalNotes : 0f;
                 CareerGigLauncher.RecordAttempt(CareerGigLauncher.BuildAttempt(
                     true, (int) s.Stars, s.Stars, accuracy, s.MaxCombo, 1f)); // CAREER: exact stars feed fame
-                CareerSounds.PlayWin(CareerSession.TierIndex, (int) s.Stars); // CAREER: venue win sound
                 return score;
             }
 
             YargLogger.LogWarning("Career: no score card for the career profile; attempt not recorded");
             return null;
+        }
+
+        // CAREER: YARG's full combo / high score counts, held back in career so they don't talk over the
+        // career win sound (see PlayCareerVox).
+        private int _voxFullCombos;
+        private int _voxHighScores;
+
+        // CAREER: the venue win sound, or for a 5-star pass that is also a high score the one combined line
+        // (instead of the win sound plus YARG's "High score!"); then YARG's remaining voice lines after it ends.
+        private void PlayCareerVox(PlayerScoreCard? card)
+        {
+            int fullCombos = _voxFullCombos;
+            int highScores = _voxHighScores;
+            double delay = 0;
+            if (card != null)
+            {
+                var c = card.Value;
+                int stars = (int) c.Stats.Stars;
+                if (YARG.Career.Story.CareerSoundNames.IsFiveStarHighScore(stars, c.IsHighScore))
+                {
+                    delay = CareerSounds.PlayFiveStarHighScore();
+                    if (delay > 0 && !c.Player.Profile.IsBot && !c.Stats.IsFullCombo)
+                    {
+                        highScores--; // the combined line already said it
+                    }
+                }
+                if (delay <= 0)
+                {
+                    delay = CareerSounds.PlayWin(CareerSession.TierIndex, stars);
+                }
+            }
+
+            if (fullCombos <= 0 && highScores <= 0)
+            {
+                return;
+            }
+            if (delay <= 0)
+            {
+                PlayScoreVox(fullCombos, highScores);
+            }
+            else
+            {
+                StartCoroutine(ScoreVoxAfter((float) delay + 0.15f, fullCombos, highScores));
+            }
+        }
+
+        private static System.Collections.IEnumerator ScoreVoxAfter(float seconds, int fullCombos, int highScores)
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+            PlayScoreVox(fullCombos, highScores);
         }
 
         private void OnDisable()
@@ -301,7 +354,15 @@ namespace YARG.Menu.ScoreScreen
             InitializeScrollRect();
 
             // As a final bonus, play the appropriate full combo/high score vox samples
-            PlayScoreVox(fcCount, highScoreCount);
+            if (CareerSession.Active) // CAREER: held for PlayCareerVox, after the career sound
+            {
+                _voxFullCombos = fcCount;
+                _voxHighScores = highScoreCount;
+            }
+            else
+            {
+                PlayScoreVox(fcCount, highScoreCount);
+            }
         }
 
         private void KillScrollTween()
