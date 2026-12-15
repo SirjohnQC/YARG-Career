@@ -50,6 +50,7 @@ namespace YARG.Career.Story
             {
                 return null;
             }
+            stars = System.Math.Min(stars, 5); // gold stars (6) count as a 5-star pass
             string best = null;
             int bestWidth = int.MaxValue;
             foreach (var name in namesWithoutExtension)

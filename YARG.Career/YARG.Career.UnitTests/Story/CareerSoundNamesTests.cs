@@ -42,6 +42,13 @@ namespace YARG.Career.UnitTests.Story
         }
 
         [Test]
+        public void PickWin_GoldStarsCountAsFive()
+        {
+            var names = new[] { "venue1_2-3-stars", "venue1_4-5star" };
+            Assert.That(CareerSoundNames.PickWin(names, 0, 6), Is.EqualTo("venue1_4-5star"));
+        }
+
+        [Test]
         public void PickWin_MatchesVenueAndStars()
         {
             var names = new[] { "venue1_2-3-stars", "venue1_4-5star" };
