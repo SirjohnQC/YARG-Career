@@ -332,7 +332,7 @@ namespace YARG.Career.Menus
             // A red FAME stamp beside the meter: the visible way to the fame page (Blue still works).
             var tagText = GarageDays.Stamp(transform, "FAME", -4f);
             _fameTag = (RectTransform) tagText.transform.parent;
-            GarageDays.At(_fameTag, 905, 982, 150, 64);
+            GarageDays.At(_fameTag, 1050, 122, 150, 64); // CAREER: top of the map, pinned over its edge
             Clickable(_fameTag);
             _fameTag.gameObject.SetActive(false);
         }
