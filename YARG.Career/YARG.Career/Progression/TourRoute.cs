@@ -76,6 +76,26 @@ namespace YARG.Career.Progression
             return (a.X + (b.X - a.X) * f, a.Y + (b.Y - a.Y) * f);
         }
 
+        /// <summary>The steepest a vehicle on the road leans, in degrees.</summary>
+        public const float MaxTilt = 25f;
+
+        /// <summary>
+        /// Which way a vehicle at <paramref name="t"/> faces, and how far it leans (degrees, positive = nose up),
+        /// on a map <paramref name="width"/> x <paramref name="height"/> pixels. The lean is capped at
+        /// <see cref="MaxTilt"/> so it never stands on its tail at the turns.
+        /// </summary>
+        public static (bool FacingRight, float Tilt) Heading(float t, float width, float height)
+        {
+            const float step = 0.004f;
+            var a = PointAt(t - step);
+            var b = PointAt(t + step);
+            float dx = (b.X - a.X) * width;
+            float dy = (b.Y - a.Y) * height;
+            bool right = dx >= 0f;
+            float tilt = (float) (Math.Atan2(dy, Math.Abs(dx)) * 180.0 / Math.PI);
+            return (right, Math.Clamp(tilt, -MaxTilt, MaxTilt));
+        }
+
         /// <summary><paramref name="count"/> venue positions, evenly spaced from the start to the end.</summary>
         public static (float X, float Y)[] Points(int count)
         {

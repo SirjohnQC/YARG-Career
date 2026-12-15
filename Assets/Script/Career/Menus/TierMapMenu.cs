@@ -120,7 +120,7 @@ namespace YARG.Career.Menus
             int current = Mathf.Clamp(_save.CurrentTierIndex, 0, Mathf.Max(0, count - 1));
 
             _route = RouteLine.Create(_routeArea);
-            DrawRoad(count, current);
+            float busFrom = DrawRoad(count, current);
             if (_waiting > 0)
             {
                 // The road to the venue fame hasn't reached yet stays red and dashed.
@@ -150,6 +150,11 @@ namespace YARG.Career.Menus
                 here.sizeDelta = new Vector2(150, 166);
                 here.anchoredPosition = new Vector2(0, -76);
                 here.DOPunchRotation(new Vector3(0, 0, 3f), 0.3f, 6, 0.5f).SetUpdate(true).SetLink(here.gameObject);
+            }
+
+            if (busFrom >= 0f)
+            {
+                DriveBus(busFrom, ReachOf(current, count)); // CAREER: the tour bus drives to the new venue
             }
 
             SelectRow(_selected >= 0 ? _selected : current);
@@ -234,20 +239,76 @@ namespace YARG.Career.Menus
 
         private static float ReachOf(int tier, int count) => count <= 1 ? 1f : tier / (float) (count - 1);
 
-        /// <summary>Red road up to the current venue; if the band moved on since last time, it draws itself on.</summary>
-        private void DrawRoad(int count, int current)
+        // CAREER: how long the bus takes to drive to the next venue (the road inks in behind it).
+        private const float DriveSeconds = 2.4f;
+
+        /// <summary>
+        /// Red road up to the current venue; if the band moved on since last time, it draws itself on.
+        /// Returns where the drive starts (0..1), or -1 when there's no drive.
+        /// </summary>
+        private float DrawRoad(int count, int current)
         {
             var key = (_save.Slot, _save.CreatedAt);
+            float from = -1f;
             if (LastSeenTier.TryGetValue(key, out int seen) && seen < current)
             {
-                _route.Reach = ReachOf(seen, count);
-                _route.DrawTo(ReachOf(current, count), 0.8f);
+                from = ReachOf(seen, count);
+                _route.Reach = from;
+                _route.DrawTo(ReachOf(current, count), DriveSeconds);
             }
             else
             {
                 _route.Reach = ReachOf(current, count);
             }
             LastSeenTier[key] = current;
+            return from;
+        }
+
+        /// <summary>CAREER: the band's tour bus drives the road from the last venue to the new one, then fades.</summary>
+        private void DriveBus(float from, float to)
+        {
+            var sprite = GarageDays.LoadSprite("tour_bus");
+            if (sprite == null)
+            {
+                return;
+            }
+
+            var image = CareerMenus.NewImage("Tour Bus", _pinLayer, Color.white);
+            image.sprite = sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            var bus = image.rectTransform;
+            bus.sizeDelta = new Vector2(180f, 73f);
+            bus.pivot = new Vector2(0.5f, 0.12f); // stands on the road by its wheels
+            bus.SetAsLastSibling();
+
+            var size = _pinLayer.rect.size;
+            PlaceBus(bus, from, size);
+            CareerSounds.Play(CareerSound.Bus);
+
+            float t = from;
+            DOTween.To(() => t, v =>
+                {
+                    t = v;
+                    PlaceBus(bus, v, size);
+                }, to, DriveSeconds)
+                .SetEase(Ease.InOutSine)
+                .SetUpdate(true)
+                .SetLink(image.gameObject)
+                .OnComplete(() => image.DOFade(0f, 0.5f).SetDelay(0.5f).SetUpdate(true).SetLink(image.gameObject));
+        }
+
+        private static void PlaceBus(RectTransform bus, float t, Vector2 size)
+        {
+            var p = TourRoute.PointAt(t);
+            var (right, tilt) = TourRoute.Heading(t, size.x, size.y);
+            // A little engine bounce.
+            float bob = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 20f)) * 3f;
+            bus.anchorMin = bus.anchorMax = Vector2.zero;
+            bus.anchoredPosition = new Vector2(p.X * size.x, p.Y * size.y + bob);
+            // The art faces left: mirror it to drive right, and lean the nose up the hills.
+            bus.localScale = new Vector3(right ? -1f : 1f, 1f, 1f);
+            bus.localRotation = Quaternion.Euler(0f, 0f, right ? tilt : -tilt);
         }
 
         private void ClearMap()

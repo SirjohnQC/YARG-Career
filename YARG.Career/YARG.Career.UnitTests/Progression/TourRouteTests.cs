@@ -99,5 +99,30 @@ namespace YARG.Career.UnitTests.Progression
                 }
             }
         }
+
+        // The bus drives the first pass (along the bottom) to the right, the middle pass back to the left.
+        [Test]
+        public void Heading_FacesTheWayTheRoadGoes()
+        {
+            Assert.That(TourRoute.Heading(0.1f, 1000f, 515f).FacingRight, Is.True);
+            Assert.That(TourRoute.Heading(0.5f, 1000f, 515f).FacingRight, Is.False);
+            Assert.That(TourRoute.Heading(0.9f, 1000f, 515f).FacingRight, Is.True);
+        }
+
+        [Test]
+        public void Heading_TiltStaysGentleOnTheTurns()
+        {
+            for (int i = 0; i <= 100; i++)
+            {
+                float tilt = TourRoute.Heading(i / 100f, 1000f, 515f).Tilt;
+                Assert.That(Math.Abs(tilt), Is.LessThanOrEqualTo(TourRoute.MaxTilt), $"t={i / 100f}");
+            }
+        }
+
+        [Test]
+        public void Heading_FlatRoadIsNearlyLevel()
+        {
+            Assert.That(Math.Abs(TourRoute.Heading(0.1f, 1000f, 515f).Tilt), Is.LessThan(6f));
+        }
     }
 }

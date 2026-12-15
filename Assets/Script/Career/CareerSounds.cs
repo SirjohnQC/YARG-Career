@@ -20,6 +20,8 @@ namespace YARG.Career
         PageTurn,
         /// <summary>The quiet click when the selection moves up or down a list.</summary>
         Tick,
+        /// <summary>The tour bus pulling away to the next venue (CAREER).</summary>
+        Bus,
     }
 
     /// <summary>
@@ -43,6 +45,7 @@ namespace YARG.Career
             { CareerSound.SelectGig, "selecting_gig" },
             { CareerSound.PageTurn, "page_turn" },
             { CareerSound.Tick, "menu_tick" },
+            { CareerSound.Bus, "bus_drive" },
         };
 
         /// <summary>The line for a 5-star pass that is also a new high score (in winning/).</summary>
