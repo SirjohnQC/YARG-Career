@@ -25,11 +25,14 @@
   [Ollama](https://ollama.com) installed, the lines are written live by a local AI; without it, the
   manager still talks.
 - **Fame.** Every star you earn adds to your band's fame, and bigger venues want more of it. A fame page
-  shows where your fame came from and which songs still have the most to give. Don't like a song? Reroll it.
+  shows where your fame came from and which songs still have the most to give. Don't like a song? Reroll it. To open
+  the fame page, click the red **FAME** tag on the tour map or press Blue.
 - **A gig report after every song**, with your score, stars, fame gained, and a NEW BEST stamp when you
   beat your record.
 - **A scrapbook look.** Torn paper, Polaroids, tape and rubber stamps, with page-turn transitions and
   sounds to match.
+- **Pick your own songs.** Choose PICK MY OWN on New Career and tick at least 15 songs; the tour is built
+  from them by difficulty.
 - **Up to three bands** at a time, each on its own instrument and difficulty.
 
 ## How to play
