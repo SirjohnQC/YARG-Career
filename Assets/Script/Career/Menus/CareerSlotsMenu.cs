@@ -66,6 +66,14 @@ namespace YARG.Career.Menus
             hint.alignment = TextAlignmentOptions.MidlineLeft;
             hint.rectTransform.localRotation = Quaternion.Euler(0, 0, -2f);
             GarageDays.At(hint.rectTransform, 80, 950, 600, 40);
+
+            // The build version, small and dim, bottom-right above the help bar.
+            var version = GarageDays.Text("Version", transform, GarageDays.TypeFont, 22,
+                new Color(GarageDays.Paper.r, GarageDays.Paper.g, GarageDays.Paper.b, 0.45f));
+            version.text = CareerVersion.Label;
+            version.alignment = TextAlignmentOptions.MidlineRight;
+            version.textWrappingMode = TextWrappingModes.NoWrap;
+            GarageDays.At(version.rectTransform, 1340, 955, 520, 34);
         }
 
         protected override void OnShown()
