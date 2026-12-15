@@ -15,6 +15,8 @@ namespace YARG.Career.Model
         public Instrument Instrument;
         public Difficulty Difficulty;
         public int Seed;
+        /// <summary>Song hashes the career was built from; null = the whole library.</summary>
+        public List<string> SongPool = null;
         public List<CareerTier> Tiers = new List<CareerTier>();
         public StoryMemory Story = new StoryMemory();
         public long Cash = 0;

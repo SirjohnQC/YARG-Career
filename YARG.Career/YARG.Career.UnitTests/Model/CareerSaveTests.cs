@@ -1,5 +1,8 @@
+using System.Collections.Generic;
+using Newtonsoft.Json;
 using NUnit.Framework;
 using YARG.Career.Model;
+using YARG.Career.Persistence;
 
 namespace YARG.Career.UnitTests.Model
 {
@@ -26,6 +29,23 @@ namespace YARG.Career.UnitTests.Model
             save.Tiers.Add(new CareerTier { Unlocked = true });
             save.Tiers.Add(new CareerTier { Unlocked = false });
             Assert.That(save.CurrentTierIndex, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OldSave_LoadsWithNullPool()
+        {
+            const string json = "{\"Version\":1,\"Slot\":1,\"BandName\":\"Old\",\"Seed\":7,\"Tiers\":[]}";
+            var save = JsonConvert.DeserializeObject<CareerSave>(json, JsonFile.Settings);
+            Assert.That(save.SongPool, Is.Null);
+        }
+
+        [Test]
+        public void SongPool_RoundTrips()
+        {
+            var save = new CareerSave { SongPool = new List<string> { "h1", "h2" } };
+            string json = JsonConvert.SerializeObject(save, JsonFile.Settings);
+            var back = JsonConvert.DeserializeObject<CareerSave>(json, JsonFile.Settings);
+            Assert.That(back.SongPool, Is.EqualTo(new[] { "h1", "h2" }));
         }
     }
 }
