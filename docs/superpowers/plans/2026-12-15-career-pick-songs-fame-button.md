@@ -325,7 +325,7 @@
 
 - [ ] **Step 3: Behavior**
   - State:
-    - `bool _pickOwn`
+    - `bool _pickOwn`, false by default: every new career starts on WHOLE LIBRARY (random songs from the whole library, as today), and picking is opt-in
     - `List<string> _picks`, loaded once from `PicksStore.Load(CareerRuntime.CareerDir)` the first time picking is used
     - `PickerList _lastList` with the `(Instrument, Difficulty)` it was scored for.
   - Left/Right on the row flips `_pickOwn`, then Refresh, Stamp and NudgePaper.
