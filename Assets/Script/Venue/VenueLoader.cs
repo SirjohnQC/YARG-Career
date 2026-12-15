@@ -7,7 +7,7 @@ using YARG.Core.Song;
 using YARG.Core.Venue;
 using YARG.Core.IO;
 using YARG.Core.Logging;
-using YARG.Career;
+using YARG.Career; // CAREER:
 
 namespace YARG.Venue
 {
@@ -40,6 +40,7 @@ namespace YARG.Venue
 #nullable disable
             source = VenueSource.Song;
 
+            // CAREER: per-tier venue override
             var careerVenue = TryLoadCareerVenue();
             if (careerVenue != null)
             {
@@ -67,6 +68,7 @@ namespace YARG.Venue
         }
 
 #nullable enable
+        // CAREER: returns the active career tier's venue, or null to fall through
         private static BackgroundResult? TryLoadCareerVenue()
 #nullable disable
         {

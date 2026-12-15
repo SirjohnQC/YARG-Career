@@ -122,7 +122,7 @@ namespace YARG.Career
                 var track = chart.GetFiveFretTrack(instrument);
                 if (!track.TryGetDifficulty(difficulty, out var diff))
                 {
-                    _brokenCharts.TryAdd(hash, 0);
+                    // Only this instrument/difficulty is missing; the song itself is fine.
                     return null;
                 }
 
