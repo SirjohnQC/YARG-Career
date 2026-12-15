@@ -46,7 +46,24 @@ namespace YARG.Career.Progression
             Instrument.FiveFretBass,
         };
 
-        public static int MinSongs => TierLayout.MinTiers * TierLayout.SongsPerTier;
+        /// <summary>
+        /// The option <paramref name="delta"/> steps away from <paramref name="current"/>, wrapping both ways.
+        /// Returns the first option if <paramref name="current"/> isn't offered.
+        /// </summary>
+        public static T Step<T>(System.Collections.Generic.IReadOnlyList<T> options, T current, int delta)
+        {
+            int n = options.Count;
+            for (int i = 0; i < n; i++)
+            {
+                if (Equals(options[i], current))
+                {
+                    return options[((i + delta) % n + n) % n];
+                }
+            }
+            return options[0];
+        }
+
+        public static int MinSongs =>TierLayout.MinTiers * TierLayout.SongsPerTier;
 
         public static string InstrumentName(Instrument instrument)
         {

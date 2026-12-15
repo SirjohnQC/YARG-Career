@@ -26,6 +26,26 @@ namespace YARG.Career.UnitTests.Progression
         }
 
         [Test]
+        public void Step_ForwardWrapsToFirst()
+        {
+            Assert.That(CareerFlow.Step(CareerFlow.OfferedDifficulties, Difficulty.Expert, 1), Is.EqualTo(Difficulty.Easy));
+            Assert.That(CareerFlow.Step(CareerFlow.OfferedDifficulties, Difficulty.Easy, 1), Is.EqualTo(Difficulty.Medium));
+        }
+
+        [Test]
+        public void Step_BackwardWrapsToLast()
+        {
+            Assert.That(CareerFlow.Step(CareerFlow.OfferedDifficulties, Difficulty.Easy, -1), Is.EqualTo(Difficulty.Expert));
+            Assert.That(CareerFlow.Step(CareerFlow.OfferedInstruments, Instrument.FiveFretGuitar, -1), Is.EqualTo(Instrument.FiveFretBass));
+        }
+
+        [Test]
+        public void Step_UnknownCurrent_ReturnsFirst()
+        {
+            Assert.That(CareerFlow.Step(CareerFlow.OfferedDifficulties, Difficulty.ExpertPlus, 1), Is.EqualTo(Difficulty.Easy));
+        }
+
+        [Test]
         public void PlanReturn_NoAttempt_StaysOnGigTierWithoutReaction()
         {
             var plan = CareerFlow.PlanReturn(null, ProgressEvent.None, 2);

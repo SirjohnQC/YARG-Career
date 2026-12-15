@@ -93,28 +93,14 @@ namespace YARG.Career.Menus
 
         private void CycleInstrument()
         {
-            _instrument = Next(CareerFlow.OfferedInstruments, _instrument);
+            _instrument = CareerFlow.Step(CareerFlow.OfferedInstruments, _instrument, 1);
             Refresh(InstrumentRow);
         }
 
         private void CycleDifficulty()
         {
-            _difficulty = Next(CareerFlow.OfferedDifficulties, _difficulty);
+            _difficulty = CareerFlow.Step(CareerFlow.OfferedDifficulties, _difficulty, 1);
             Refresh(DifficultyRow);
-        }
-
-        private static T Next<T>(System.Collections.Generic.IReadOnlyList<T> options, T current)
-        {
-            int index = 0;
-            for (int i = 0; i < options.Count; i++)
-            {
-                if (Equals(options[i], current))
-                {
-                    index = (i + 1) % options.Count;
-                    break;
-                }
-            }
-            return options[index];
         }
 
         private async UniTaskVoid Create()
