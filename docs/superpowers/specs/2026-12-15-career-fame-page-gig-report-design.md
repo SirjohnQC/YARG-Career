@@ -15,7 +15,7 @@ report makes the end of a career song look like our art and shows the fame just 
   - Left page: the band's total in big marker; the fame bar toward the next venue (same numbers as the tour map);
     a ledger of every open venue's songs with stars and fame, venue subtotals.
   - Right page, "Where to get more": the songs with the most fame still to earn, biggest first; picking one
-    launches that gig.
+    turns to that venue's setlist with the song selected (owner's choice, see Navigation).
 - A **gig report**: in career gigs that are passed, a scrapbook sheet drawn over YARG's score screen (mockup
   option A, approved; build approach 1, approved).
   - Song title on the black strip; artist · instrument · difficulty; score; stars in red ink plus exact stars.
@@ -66,10 +66,11 @@ The fame page has one sensible build: a new career menu built in code like the s
 - **Manager note** (sticky note, template only): when a venue is waiting on fame, "Nail {top song} and {venue}
   will call." Otherwise "Keep the crowds coming." Signed with the manager's name when the cast has one, else
   "— Your manager".
-- **Navigation:** Up/Down moves through the right page's rows; Green plays the selected song through the same
-  launcher the setlist uses (`CareerGigLauncher.Play`). After the gig the usual return flow runs (it lands on that
-  venue's setlist). Left/Right switches focus to the left ledger, which scrolls with Up/Down and also plays on
-  Green. *(my call.)*
+- **Navigation:** Up/Down moves through the right page's rows. Green **turns to that venue's setlist with the
+  song already selected** (owner's choice); one more press plays it. Going through the setlist keeps its
+  first-visit intro and missing-song refresh in order. Back from that setlist returns to the fame page.
+  Left/Right switches focus to the left ledger, which scrolls with Up/Down and also opens a song's setlist on
+  Green. *(navigation keys: my call.)*
 - **Pure logic** in `YARG.Career` (tested): a `FameReport` (name is the builder's) that returns the venue groups
   with subtotals and the ranked "where to get more" list from a `CareerSave`.
 
@@ -80,10 +81,17 @@ The fame page has one sensible build: a new career menu built in code like the s
 - **Data:** the career player's score card stats (the same card `RecordCareerPass` reads), the song, the venue
   (`CareerSession.TierIndex`), whether it was the encore, the recorded `AttemptOutcome`, and
   `CareerSession.FameBefore` / `BestBefore` against `Fame.BandFame(save)` and the song's new best after.
-  - Fame gained = after − before (never negative). NEW BEST when the song's exact best went up.
-  - First pass of a song: "+N FAME", stamped FIRST PLAY instead of NEW BEST. *(my call)*
-  - No gain: small "no new fame — best is 4.21★" instead of the big number.
-  - Easy career: same sheet without the fame number, stamp or meter.
+  - Fame gained = after − before (never negative).
+  - Stamps *(my calls)*: FIRST PLAY when the song was not passed before this gig (a rerolled song counts as
+    first play); otherwise NEW BEST when its exact best went up; otherwise none. The stamp is about stars, so it
+    shows even when fame didn't move (a 4.21→4.23 rounding or a gold-star result past 100 fame).
+  - Fame line *(my call)*: "+N FAME" in big marker when N > 0; otherwise a small "no new fame — best is 4.21★".
+  - Venue changes *(my call; the story moments stay on the setlist)*:
+    - FameReached: the meter keeps the goal as it stood before the pass, filled past the mark, with
+      "enough for {venue}!" — the manager's call-back is still the reveal.
+    - FameWall on a first encore pass: the meter shows the waiting venue as usual
+      ("need N more for {venue}"); the stamp still says ENCORE CLEARED.
+  - Easy career: same sheet without the fame line and meter; FIRST PLAY / NEW BEST stamps stay (they're stars).
 - **Look:** Garage Days kit — backdrop, paper sheet, black title strip, Special Elite for stats, Permanent Marker
   for the score/fame, red stars, the venue Polaroid (same photo the setlist uses) with a CLEARED stamp.
   YARG's song title header and band score stay hidden under the sheet.
@@ -105,5 +113,6 @@ The fame page has one sensible build: a new career menu built in code like the s
 
 ## Left to the builder
 
-Exact sizes and positions, class and file names, how the ledger scrolls, the photo lookup reuse, and how the
+Whether the sheet covers other players' cards in a band (the report shows the career player only), whether
+Up/Down still scrolls YARG's hidden cards while the sheet is up, exact sizes and positions, class and file names, how the ledger scrolls, the photo lookup reuse, and how the
 report finds the career player's card (follow `RecordCareerPass`).
