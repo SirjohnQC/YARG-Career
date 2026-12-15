@@ -291,5 +291,85 @@ namespace YARG.Career.UnitTests
             Assert.ThrowsAsync<ArgumentException>(() => svc.TellAsync(save, req, CancellationToken.None));
             Assert.That(save.Story.Beats, Is.Empty);
         }
+
+        private static List<string> Pool(int from, int to) =>
+            Enumerable.Range(from, to - from + 1).Select(i => "h" + i).ToList();
+
+        private static Task<(CreateResult, CareerSave)> CreateWithPool(CareerService svc, List<string> pool)
+            => svc.CreateAsync(1, Guid.NewGuid(), "Band", Instrument.FiveFretGuitar, YARG.Core.Difficulty.Expert, 7, null,
+                CancellationToken.None, pool);
+
+        private static IEnumerable<TierSong> AllSlots(CareerSave save)
+            => save.Tiers.SelectMany(t => t.Songs.Concat(new[] { t.Encore }));
+
+        [Test]
+        public async Task Create_WithPool_UsesOnlyPoolSongs()
+        {
+            var (svc, store, _) = Make(40);
+            var pool = Pool(0, 19);
+            var (res, save) = await CreateWithPool(svc, pool);
+            Assert.That(res, Is.EqualTo(CreateResult.Ok));
+            Assert.That(AllSlots(save).Select(s => s.SongHash), Is.SubsetOf(pool));
+            Assert.That(store.Load(1).SongPool, Has.Count.EqualTo(20));
+        }
+
+        [Test]
+        public async Task Create_PoolTooSmall_NotEnoughSongsAndNoSave()
+        {
+            var (svc, store, _) = Make(40);
+            var (res, save) = await CreateWithPool(svc, Pool(0, 13));
+            Assert.That(res, Is.EqualTo(CreateResult.NotEnoughSongs));
+            Assert.That(save, Is.Null);
+            Assert.That(store.GetSlotState(1), Is.EqualTo(SlotState.Empty));
+        }
+
+        [Test]
+        public async Task Reroll_WithPool_PicksOnlyFromPool()
+        {
+            // The pool is the hardest 24 songs: 4 venues of 6, one spare each.
+            // Unfiltered, venue 0's bucket would be h0..h9, all outside the pool.
+            var (svc, _, _) = Make(40);
+            var pool = Pool(16, 39);
+            var (_, save) = await CreateWithPool(svc, pool);
+            var slot = save.Tiers[0].Songs[0];
+
+            bool changed = await svc.RerollAsync(save, 0, slot, null, CancellationToken.None);
+
+            Assert.That(changed, Is.True);
+            Assert.That(pool, Does.Contain(slot.SongHash));
+        }
+
+        [Test]
+        public async Task Refresh_WithPool_ReplacesOnlyFromPool()
+        {
+            var (svc, _, lib) = Make(40);
+            var pool = Pool(16, 39);
+            var (_, save) = await CreateWithPool(svc, pool);
+            string gone = save.Tiers[0].Songs[0].SongHash;
+            lib.Hashes.Remove(gone);
+            lib.Songs.RemoveAll(s => s.Hash == gone);
+
+            int n = await svc.RefreshTierAsync(save, null, CancellationToken.None);
+
+            Assert.That(n, Is.EqualTo(1));
+            Assert.That(AllSlots(save).Select(s => s.SongHash), Is.SubsetOf(pool));
+        }
+
+        [Test]
+        public async Task Reroll_NullPool_UsesWholeLibrary()
+        {
+            // An old-style save built from 20 songs; the library has since grown to 40.
+            var (svc, _, lib) = Make(20);
+            var (_, save) = await Create(svc);
+            Assert.That(save.SongPool, Is.Null);
+            lib.Songs = Songs(40);
+            lib.Hashes = new HashSet<string>(lib.Songs.Select(s => s.Hash));
+            var slot = save.Tiers[3].Songs[0];
+
+            bool changed = await svc.RerollAsync(save, 3, slot, null, CancellationToken.None);
+
+            Assert.That(changed, Is.True);
+            Assert.That(int.Parse(slot.SongHash.Substring(1)), Is.GreaterThanOrEqualTo(20));
+        }
     }
 }

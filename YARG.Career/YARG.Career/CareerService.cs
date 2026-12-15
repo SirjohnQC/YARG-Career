@@ -36,7 +36,8 @@ namespace YARG.Career
         }
 
         public async Task<(CreateResult, CareerSave)> CreateAsync(int slot, Guid profileId, string bandName,
-            Instrument instrument, CoreDifficulty difficulty, int seed, IProgress<float> progress, CancellationToken ct)
+            Instrument instrument, CoreDifficulty difficulty, int seed, IProgress<float> progress, CancellationToken ct,
+            IReadOnlyCollection<string> songPool = null)
         {
             if (instrument != Instrument.FiveFretGuitar && instrument != Instrument.FiveFretBass)
             {
@@ -53,7 +54,7 @@ namespace YARG.Career
                 return (CreateResult.SlotOccupied, null);
             }
 
-            var eligible = await _lib.GetEligibleAsync(instrument, difficulty, progress, ct);
+            var eligible = await EligibleAsync(instrument, difficulty, songPool?.ToList(), progress, ct);
             var tiers = SetlistBuilder.Build(eligible, _defs, seed);
             if (tiers.Count == 0)
             {
@@ -68,6 +69,7 @@ namespace YARG.Career
                 Instrument = instrument,
                 Difficulty = difficulty,
                 Seed = seed,
+                SongPool = songPool?.Distinct().ToList(),
                 Tiers = tiers,
                 CreatedAt = DateTime.UtcNow,
             };
@@ -103,7 +105,7 @@ namespace YARG.Career
                 return 0;
             }
 
-            var eligible = await _lib.GetEligibleAsync(s.Instrument, s.Difficulty, progress, ct);
+            var eligible = await EligibleAsync(s.Instrument, s.Difficulty, s.SongPool, progress, ct);
             int replaced = SetlistBuilder.ReplaceMissing(s, hashes, eligible);
             if (replaced > 0)
             {
@@ -120,7 +122,7 @@ namespace YARG.Career
                 return false;
             }
             var hashes = _lib.AllHashes();
-            var eligible = await _lib.GetEligibleAsync(s.Instrument, s.Difficulty, progress, ct);
+            var eligible = await EligibleAsync(s.Instrument, s.Difficulty, s.SongPool, progress, ct);
             bool changed = SetlistBuilder.Reroll(s, tierIndex, slot, hashes, eligible, new Random());
             if (changed)
             {
@@ -128,6 +130,16 @@ namespace YARG.Career
             }
             return changed;
         }
+
+        /// <summary>Scores the whole library for the song picker (no pool applied).</summary>
+        public Task<IReadOnlyList<ScoredSong>> ScoreLibraryAsync(Instrument instrument, CoreDifficulty difficulty,
+            IProgress<float> progress, CancellationToken ct)
+            => _lib.GetEligibleAsync(instrument, difficulty, progress, ct);
+
+        /// <summary>The library's eligible songs, restricted to the career's pool when it has one.</summary>
+        private async Task<IReadOnlyList<ScoredSong>> EligibleAsync(Instrument instrument, CoreDifficulty difficulty,
+            List<string> pool, IProgress<float> progress, CancellationToken ct)
+            => SongPool.Filter(await _lib.GetEligibleAsync(instrument, difficulty, progress, ct), pool);
 
         public AttemptOutcome Record(CareerSave s, AttemptRecord a)
         {
