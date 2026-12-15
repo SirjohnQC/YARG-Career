@@ -10,8 +10,8 @@ using YARG.Menu.Navigation;
 namespace YARG.Career.Menus
 {
     /// <summary>
-    /// A Garage Days focusable item for YARG's navigation: a hand-drawn outline and a slight scale-up
-    /// when selected, an ink "stamp" when its value changes. Green or a mouse click calls
+    /// A Garage Days focusable item for YARG's navigation: a hand-drawn outline (red tape on index cards)
+    /// and a slight scale-up when selected, an ink "stamp" when its value changes. Green or a mouse click calls
     /// <see cref="OnConfirm"/>; the menu's Left/Right call <see cref="OnLeft"/>/<see cref="OnRight"/>
     /// (null on items that aren't selectors).
     /// </summary>
@@ -30,6 +30,15 @@ namespace YARG.Career.Menus
 
         /// <summary>The hand-drawn focus outline (shown while selected).</summary>
         public Image Outline;
+
+        /// <summary>
+        /// Tape that turns red while selected, in place of the outline (index cards: a dark outline is lost on
+        /// the dark backdrop).
+        /// </summary>
+        public Image FocusTape;
+
+        private Color _tapeIdle;
+        private static readonly Color TapeSelected = new Color(GarageDays.Red.r, GarageDays.Red.g, GarageDays.Red.b, 0.95f);
 
         /// <summary>The text that gets the stamp effect.</summary>
         public TextMeshProUGUI StampTarget;
@@ -80,6 +89,10 @@ namespace YARG.Career.Menus
             {
                 Outline.gameObject.SetActive(selected);
                 Outline.transform.SetAsLastSibling(); // drawn over the item's own decorations
+            }
+            if (FocusTape != null)
+            {
+                FocusTape.color = selected ? TapeSelected : _tapeIdle;
             }
             if (Visual == null)
             {
@@ -282,6 +295,12 @@ namespace YARG.Career.Menus
             var tape = GarageDays.Tape(control.transform, -3f);
             tape.anchorMin = tape.anchorMax = new Vector2(0.5f, 1f);
             tape.anchoredPosition = new Vector2(0, 4);
+            // Selection shows as red tape (plus the focus scale), not the dark outline.
+            Destroy(control.Outline.gameObject);
+            control.Outline = null;
+            control.FocusTape = tape.GetComponent<Image>();
+            control._tapeIdle = control.FocusTape.color;
+            control.FocusTape.color = control.Selected ? TapeSelected : control._tapeIdle;
 
             title = GarageDays.Text("Title", control.transform, GarageDays.HandFont, 50, GarageDays.DarkText);
             title.alignment = TextAlignmentOptions.TopLeft;
