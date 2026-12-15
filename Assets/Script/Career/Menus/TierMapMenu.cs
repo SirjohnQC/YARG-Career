@@ -99,8 +99,8 @@ namespace YARG.Career.Menus
             DrawRoad(count, current);
 
             var points = TourRoute.Points(count);
-            // Crowded tours (more venues than the eight shipped) get smaller pins.
-            float scale = count > 8 ? Mathf.Max(0.7f, 8f / count) : 1f;
+            // Pins at 80% fit eight venues apart on the road; longer tours get smaller still.
+            float scale = count > 8 ? Mathf.Max(0.6f, 6.4f / count) : 0.8f;
             for (int i = 0; i < count; i++)
             {
                 // The holder carries the crowd scale: GarageControl resets its own scale on selection.

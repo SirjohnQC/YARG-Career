@@ -44,6 +44,11 @@ namespace YARG.Career.Menus
         private bool _launching;
 
         private const float RowHeight = 62f;
+        // Room for the selection outline (it reaches 14 px past a row, more while it scales up), so the
+        // viewport's mask never cuts it.
+        private const float OutlinePad = 20f;
+        // Sideways the outline reaches 16 px plus half the 4% focus growth of a ~960 px row.
+        private const float SideInset = 40f;
         private const float RowGap = 6f;
         private const float SeparatorHeight = 26f;
 
@@ -103,6 +108,9 @@ namespace YARG.Career.Menus
             };
         }
 
+        // The setlist plays song previews, so YARG's menu music is off here (as in the music library).
+        protected override bool AllowsMusicPlayer => false;
+
         protected override void OnDisable()
         {
             _preview.Stop(fade: false);
@@ -146,7 +154,7 @@ namespace YARG.Career.Menus
             }
             ShowPhoto();
 
-            float y = 0f;
+            float y = OutlinePad;
             for (int i = 0; i < tier.Songs.Count; i++)
             {
                 var s = tier.Songs[i];
@@ -176,7 +184,7 @@ namespace YARG.Career.Menus
                     GarageDays.Stretch((RectTransform) stamp.transform.parent, 30, -4, 20, -4);
                 }
             }
-            _content.sizeDelta = new Vector2(0, y);
+            _content.sizeDelta = new Vector2(0, y + OutlinePad);
             _content.anchoredPosition = Vector2.zero;
 
             SelectRow(select);
@@ -189,7 +197,7 @@ namespace YARG.Career.Menus
             var row = GarageControl.SetlistRow(_content, label, out var text, out var starsSlot);
             text.text = label;
             var rect = (RectTransform) row.transform;
-            CareerMenus.Place(rect, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -y - RowHeight), new Vector2(-24, -y));
+            CareerMenus.Place(rect, new Vector2(0, 1), new Vector2(1, 1), new Vector2(SideInset, -y - RowHeight), new Vector2(-SideInset, -y));
             if (song != null && song.Passed)
             {
                 var stars = GarageDays.Stars(starsSlot, song.BestStars, 5, 30);
@@ -219,13 +227,13 @@ namespace YARG.Career.Menus
             float bottom = -rect.offsetMin.y;
             float view = _viewport.rect.height;
             float offset = _content.anchoredPosition.y;
-            if (top - RowGap < offset)
+            if (top - OutlinePad < offset)
             {
-                offset = top - RowGap;
+                offset = top - OutlinePad;
             }
-            else if (bottom + RowGap > offset + view)
+            else if (bottom + OutlinePad > offset + view)
             {
-                offset = bottom + RowGap - view;
+                offset = bottom + OutlinePad - view;
             }
             offset = Mathf.Clamp(offset, 0f, Mathf.Max(0f, _content.sizeDelta.y - view));
             _content.anchoredPosition = new Vector2(0, offset);

@@ -144,12 +144,15 @@ namespace YARG.Career.Menus
             }
         }
 
+        /// <summary>Whether YARG's menu music may play here (off where the menu plays its own audio).</summary>
+        protected virtual bool AllowsMusicPlayer => true;
+
         protected virtual void OnEnable()
         {
             _cts = new CancellationTokenSource();
             Busy = false;
             BackCancelsBusy = false;
-            Navigator.Instance.PushScheme(new NavigationScheme(BuildScheme(), true));
+            Navigator.Instance.PushScheme(new NavigationScheme(BuildScheme(), AllowsMusicPlayer));
             OnShown();
         }
 

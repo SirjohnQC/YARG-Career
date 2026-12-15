@@ -3,7 +3,7 @@ using System;
 namespace YARG.Career.Progression
 {
     /// <summary>
-    /// The tour road map's route: a fixed smooth curve that zig-zags from the bottom-left (the first venue)
+    /// The tour road map's route: a fixed smooth curve that snakes from the bottom-left (the first venue)
     /// to the top-right (the last), in 0..1 coordinates with y pointing up. Venues sit at equal distances
     /// along it, so any number of tiers fits.
     /// </summary>
@@ -11,13 +11,17 @@ namespace YARG.Career.Progression
     {
         private static readonly (float X, float Y)[] Control =
         {
-            (0.06f, 0.08f),
-            (0.42f, 0.14f),
-            (0.14f, 0.34f),
-            (0.56f, 0.44f),
-            (0.30f, 0.62f),
-            (0.66f, 0.70f),
-            (0.94f, 0.90f),
+            // Three passes, like a snake: along the bottom, back along the middle, out along the top.
+            // Long straight passes keep evenly spaced venues apart on the map.
+            (0.04f, 0.04f),
+            (0.50f, 0.02f),
+            (0.96f, 0.06f),
+            (0.90f, 0.48f),
+            (0.48f, 0.50f),
+            (0.06f, 0.54f),
+            (0.14f, 0.94f),
+            (0.56f, 0.97f),
+            (0.96f, 0.95f),
         };
 
         private const int Samples = 512;

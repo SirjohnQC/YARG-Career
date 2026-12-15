@@ -84,5 +84,20 @@ namespace YARG.Career.UnitTests.Progression
                 Assert.That(Dist(p[i - 1], p[i]), Is.GreaterThan(0.06f));
             }
         }
+
+        // The map's road area is about 1000 x 515 px; a pin at 80% is 160 x 200 px.
+        [Test]
+        public void Points_EightPinsDontOverlapOnTheMap()
+        {
+            var p = TourRoute.Points(8);
+            for (int i = 0; i < p.Length; i++)
+            {
+                for (int j = i + 1; j < p.Length; j++)
+                {
+                    bool apart = Math.Abs(p[i].X - p[j].X) * 1000f >= 160f || Math.Abs(p[i].Y - p[j].Y) * 515f >= 200f;
+                    Assert.That(apart, Is.True, $"venues {i + 1} and {j + 1} overlap");
+                }
+            }
+        }
     }
 }
