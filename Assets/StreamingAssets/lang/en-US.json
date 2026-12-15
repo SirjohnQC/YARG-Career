@@ -126,6 +126,7 @@
         },
         "Common": {
             "Apply": "Apply",
+            "Reroll": "Reroll",
             "Back": "Back",
             "Cancel": "Cancel",
             "Close": "Close",

@@ -2,12 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using YARG.Career.Model;
 using YARG.Career.Progression;
+using YARG.Career.Setlist;
+using YARG.Career.Story;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using YARG.Core.Input;
 using YARG.Core.Logging;
 using YARG.Menu.Navigation;
 using YARG.Player;
@@ -57,6 +61,11 @@ namespace YARG.Career.Menus
         private const float SideInset = 40f;
         private const float RowGap = 6f;
         private const float SeparatorHeight = 26f;
+        // The label's right inset in a setlist row (GarageControl.SetlistRow), the fame column, and the rerolled mark.
+        private const float LabelInset = 230f;
+        private const float FameWidth = 190f;
+        private const float RerolledWidth = 96f;
+        private const float StampSeconds = 4f;
 
         private TextMeshProUGUI _banner;
         private RectTransform _viewport;
@@ -114,6 +123,13 @@ namespace YARG.Career.Menus
             };
         }
 
+        protected override List<NavigationScheme.Entry> BuildScheme()
+        {
+            var entries = base.BuildScheme();
+            entries.Add(new NavigationScheme.Entry(MenuAction.Yellow, "Menu.Common.Reroll", RerollSelected));
+            return entries;
+        }
+
         // The setlist plays song previews, so YARG's menu music is off here (as in the music library).
         protected override bool AllowsMusicPlayer => false;
 
@@ -160,6 +176,19 @@ namespace YARG.Career.Menus
             }
             ShowPhoto();
 
+            _roomToGrow.Clear();
+            if (Fame.Applies(_save))
+            {
+                // The one or two weakest passed songs under four stars: where replays pay most.
+                foreach (var song in tier.Songs.Concat(new[] { tier.Encore })
+                    .Where(Fame.RoomToGrow)
+                    .OrderBy(x => Fame.SongFame(Fame.BestStars(x)))
+                    .Take(2))
+                {
+                    _roomToGrow.Add(song);
+                }
+            }
+
             float y = OutlinePad;
             for (int i = 0; i < tier.Songs.Count; i++)
             {
@@ -197,6 +226,8 @@ namespace YARG.Career.Menus
             ScrollTo(Group.SelectedBehaviour);
         }
 
+        private readonly HashSet<TierSong> _roomToGrow = new();
+
         private (TextMeshProUGUI Label, RectTransform Stars) AddSong(string label, TierSong song, Action confirm,
             string details, ref float y)
         {
@@ -204,6 +235,29 @@ namespace YARG.Career.Menus
             text.text = label;
             var rect = (RectTransform) row.transform;
             CareerMenus.Place(rect, new Vector2(0, 1), new Vector2(1, 1), new Vector2(SideInset, -y - RowHeight), new Vector2(-SideInset, -y));
+
+            // Fame column at the far right (Medium and up, passed songs); stars and the label make room for it.
+            float right = 0f;
+            if (song != null && song.Passed && Fame.Applies(_save))
+            {
+                AddFameColumn(row.transform, song);
+                right += FameWidth;
+            }
+            starsSlot.anchoredPosition = new Vector2(starsSlot.anchoredPosition.x - right, starsSlot.anchoredPosition.y);
+            if (song != null && song.Rerolled)
+            {
+                var mark = GarageDays.Hand(row.transform, "rerolled", 20, GarageDays.Brown);
+                mark.alignment = TextAlignmentOptions.MidlineRight;
+                var markRect = mark.rectTransform;
+                markRect.anchorMin = markRect.anchorMax = new Vector2(1, 0.5f);
+                markRect.pivot = new Vector2(1, 0.5f);
+                markRect.sizeDelta = new Vector2(RerolledWidth, 30);
+                markRect.anchoredPosition = new Vector2(starsSlot.anchoredPosition.x - starsSlot.sizeDelta.x - 4f, 0);
+                markRect.localRotation = Quaternion.Euler(0, 0, 4f);
+                right += RerolledWidth;
+            }
+            text.rectTransform.offsetMax = new Vector2(-(LabelInset + right), text.rectTransform.offsetMax.y);
+
             if (song != null && song.Passed)
             {
                 var stars = GarageDays.Stars(starsSlot, song.BestStars, 5, 30);
@@ -228,6 +282,34 @@ namespace YARG.Career.Menus
             AddNavigatable(row, details);
             y += RowHeight + RowGap;
             return (text, starsSlot);
+        }
+
+        /// <summary>"4.21★ · 60 fame" at the row's right edge, with a red "← room to grow" under it when it applies.</summary>
+        private void AddFameColumn(Transform row, TierSong song)
+        {
+            float best = Fame.BestStars(song);
+            bool grow = _roomToGrow.Contains(song);
+            var fame = GarageDays.Text("Fame", row, GarageDays.TypeFont, 22, GarageDays.DarkText);
+            fame.text = $"{best:0.00}★ · {Fame.SongFame(best)} fame";
+            fame.alignment = TextAlignmentOptions.MidlineRight;
+            fame.textWrappingMode = TextWrappingModes.NoWrap;
+            var rect = fame.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(1, 0.5f);
+            rect.pivot = new Vector2(1, 0.5f);
+            rect.sizeDelta = new Vector2(FameWidth - 8f, 28);
+            rect.anchoredPosition = new Vector2(-8, grow ? 11 : 0);
+            if (!grow)
+            {
+                return;
+            }
+            var note = GarageDays.Hand(row, "← room to grow", 18, GarageDays.Red);
+            note.alignment = TextAlignmentOptions.MidlineRight;
+            note.textWrappingMode = TextWrappingModes.NoWrap;
+            var noteRect = note.rectTransform;
+            noteRect.anchorMin = noteRect.anchorMax = new Vector2(1, 0.5f);
+            noteRect.pivot = new Vector2(1, 0.5f);
+            noteRect.sizeDelta = new Vector2(FameWidth - 8f, 24);
+            noteRect.anchoredPosition = new Vector2(-8, -15);
         }
 
         /// <summary>Keeps the selected row inside the viewport.</summary>
@@ -299,7 +381,16 @@ namespace YARG.Career.Menus
             string best = song.Passed
                 ? $"Best: {song.BestStars} stars, {song.BestAccuracy * 100f:0}% notes hit"
                 : CareerProgress.HasFailed(_save, _tier, song) ? "Failed: not passed yet" : "Not passed yet";
-            return $"{song.Artist}{year}\n{best}";
+            string details = $"{song.Artist}{year}\n{best}";
+            if (song.Passed && Fame.Applies(_save))
+            {
+                details += $"\nFame: {Fame.SongFame(Fame.BestStars(song))}";
+            }
+            if (song.Rerolled)
+            {
+                details += "\nRerolled (no reroll left)";
+            }
+            return details;
         }
 
         private async UniTaskVoid OpenFlow()
@@ -330,6 +421,14 @@ namespace YARG.Career.Menus
                     await StoryPanel.TellAsync(_save, StoryBeatKind.SongReaction, plan.TierIndex, reaction,
                         reaction.Title ?? "The gig", ct);
                 }
+                if (plan.ManagerCallback && plan.ReachedTier >= 0)
+                {
+                    await StoryPanel.TellAsync(_save, StoryBeatKind.ManagerCallback, plan.ReachedTier, null, ManagerTitle(), ct);
+                }
+                if (plan.FameStamp && reaction != null)
+                {
+                    await ShowFameStamp(reaction, ct);
+                }
 
                 switch (plan.Step)
                 {
@@ -347,6 +446,16 @@ namespace YARG.Career.Menus
                     case ReturnStep.TierOutroThenMap:
                         // Awaited, so the outro's summary is applied and saved before any next TierIntro is requested.
                         await StoryPanel.TellAsync(_save, StoryBeatKind.TierOutro, plan.TierIndex, null, Tier.Name, ct);
+                        if (plan.ManagerWall && plan.TierIndex + 1 < _save.Tiers.Count)
+                        {
+                            await StoryPanel.TellAsync(_save, StoryBeatKind.ManagerWall, plan.TierIndex + 1, null,
+                                ManagerTitle(), ct);
+                        }
+                        CareerMenus.TierMap.FocusCurrentTier();
+                        TurnBack(Manager.PopMenu);
+                        break;
+                    case ReturnStep.CallbackThenMap:
+                        // The call-back was told above; the new venue waits on the map.
                         CareerMenus.TierMap.FocusCurrentTier();
                         TurnBack(Manager.PopMenu);
                         break;
@@ -368,6 +477,164 @@ namespace YARG.Career.Menus
             catch (Exception e)
             {
                 YargLogger.LogException(e, "Career: tier menu flow failed");
+            }
+            finally
+            {
+                if (!ct.IsCancellationRequested)
+                {
+                    Busy = false;
+                    PreviewSelected();
+                }
+            }
+        }
+
+        private string ManagerTitle()
+        {
+            return StoryPromptBuilder.Capitalize(StoryPromptBuilder.ManagerName(_save));
+        }
+
+        /// <summary>
+        /// The fame a pass earned, stamped over the setlist: "+N FAME", the stars against the old best, and the
+        /// band's fame against the next venue. Stays until the next menu press or a few seconds.
+        /// </summary>
+        private async UniTask ShowFameStamp(AttemptRecord attempt, CancellationToken ct)
+        {
+            float exact = attempt.ExactStars;
+            int after = Fame.BandFame(_save);
+            int gain = Math.Max(0, after - _fameBefore);
+            bool newBest = exact > _bestBefore;
+            var song = _rowSongs.Values.FirstOrDefault(x => x.SongHash == attempt.SongHash);
+            float best = song != null ? Fame.BestStars(song) : exact;
+
+            string starsLine = !newBest
+                ? $"best {best:0.00}★"
+                : _bestBefore > 0f ? $"{exact:0.00}★ (best was {_bestBefore:0.00}★)" : $"{exact:0.00}★";
+            int goal = Fame.NextGoalTier(_save);
+            string fameLine = goal < 0
+                ? $"Fame {after}"
+                : $"Fame {after} / {Fame.Required(_save, goal)} · {Math.Max(0, Fame.Required(_save, goal) - after)} to go";
+
+            var card = GarageDays.PaperSheet(transform, -3f);
+            GarageDays.At(card, 330, 360, 640, 320);
+            var big = GarageDays.Hand(card, newBest ? $"+{gain} FAME" : "+0 FAME", 84, GarageDays.Red);
+            big.alignment = TextAlignmentOptions.Center;
+            GarageDays.At(big.rectTransform, 20, 30, 600, 110);
+            var line1 = GarageDays.Text("Stars", card, GarageDays.TypeFont, 30, GarageDays.DarkText);
+            line1.text = starsLine;
+            line1.alignment = TextAlignmentOptions.Center;
+            GarageDays.At(line1.rectTransform, 20, 160, 600, 44);
+            var line2 = GarageDays.Text("Total", card, GarageDays.TypeFont, 26, GarageDays.DarkText);
+            line2.text = fameLine;
+            line2.alignment = TextAlignmentOptions.Center;
+            GarageDays.At(line2.rectTransform, 20, 220, 600, 40);
+            if (newBest)
+            {
+                var stamp = GarageDays.Stamp(card, "NEW BEST", 12f);
+                GarageDays.At((RectTransform) stamp.transform.parent, 430, -20, 220, 70);
+            }
+
+            var pressed = new UniTaskCompletionSource();
+            void OnPress(NavigationContext _) => pressed.TrySetResult();
+            Navigator.Instance.NavigationEvent += OnPress;
+            try
+            {
+                await UniTask.WhenAny(pressed.Task,
+                    UniTask.Delay(TimeSpan.FromSeconds(StampSeconds), ignoreTimeScale: true, cancellationToken: ct));
+            }
+            finally
+            {
+                if (Navigator.Instance != null)
+                {
+                    Navigator.Instance.NavigationEvent -= OnPress;
+                }
+                if (card != null)
+                {
+                    Destroy(card.gameObject);
+                }
+            }
+            ct.ThrowIfCancellationRequested();
+        }
+
+        private void RerollSelected()
+        {
+            if (Busy || _launching)
+            {
+                return;
+            }
+            var selected = Group.SelectedBehaviour;
+            if (selected == null || !_rowSongs.TryGetValue(selected, out var song))
+            {
+                return; // the locked encore has no song to swap
+            }
+            Reroll(song).Forget();
+        }
+
+        private async UniTaskVoid Reroll(TierSong song)
+        {
+            var ct = Lifetime;
+            Busy = true;
+            _preview.Stop(fade: true);
+            try
+            {
+                if (!SetlistBuilder.CanReroll(_save, _tier, song))
+                {
+                    await CareerDialogs.MessageAsync("Already rerolled", "Each song spot gets one reroll.", ct);
+                    return;
+                }
+
+                string text = $"{song.Title} will be swapped for another song of the same difficulty.";
+                int fame = song.Passed && Fame.Applies(_save) ? Fame.SongFame(Fame.BestStars(song)) : 0;
+                if (fame > 0)
+                {
+                    text += $" Its {fame} fame goes with it.";
+                }
+                if (await CareerDialogs.ChoiceAsync("Reroll this song?", text, ct, "Reroll", "Keep it") != 0)
+                {
+                    return;
+                }
+
+                bool changed = false;
+                string error = null;
+                BackCancelsBusy = true;
+                SetProgress(0f);
+                SetStatus("Finding a new song…");
+                try
+                {
+                    changed = await CareerRuntime.Service.RerollAsync(_save, _tier, song, ProgressSink(), ct);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    YargLogger.LogException(e, "Career: failed to save rerolled setlist");
+                    error = "The new setlist couldn't be saved.";
+                    changed = true;
+                }
+                finally
+                {
+                    await UniTask.SwitchToMainThread();
+                    BackCancelsBusy = false;
+                    SetProgress(null);
+                }
+                ct.ThrowIfCancellationRequested();
+
+                // Songs re-sort by difficulty; keep the cursor on the spot that changed.
+                int index = Tier.Songs.IndexOf(song);
+                Render(index >= 0 ? index : Tier.Songs.Count);
+                if (error != null)
+                {
+                    await CareerDialogs.MessageAsync("Couldn't save", error, ct);
+                }
+                else if (!changed)
+                {
+                    await CareerDialogs.MessageAsync("No reroll", "No other song fits this spot.", ct);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Menu closed.
+            }
+            catch (Exception e)
+            {
+                YargLogger.LogException(e, "Career: reroll failed");
             }
             finally
             {
