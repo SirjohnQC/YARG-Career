@@ -259,6 +259,16 @@ namespace YARG.Career.Menus
             {
                 return;
             }
+            // YARG's text prompt ignores an empty entry, so Yellow on an active search clears it instead.
+            if (_list.Search.Length > 0)
+            {
+                CareerSounds.Play(CareerSound.Select);
+                _list.Search = "";
+                _window.SetCount(_list.Visible.Count);
+                Rebind();
+                return;
+            }
+
             Busy = true;
             _preview.Stop(fade: true);
             string text;
@@ -345,12 +355,7 @@ namespace YARG.Career.Menus
             }
 
             _counter.text = _list.Counter();
-            string search = _list.Search.Length > 0 ? $"search: \"{_list.Search}\"" : "";
-            if (_list.PickedOnly)
-            {
-                search += search.Length > 0 ? "  ·  picked only" : "picked only";
-            }
-            _searchLine.text = search;
+            _searchLine.text = _list.SearchLine();
             _empty.text = _list.Visible.Count > 0 ? ""
                 : _list.PickedOnly && _list.Search.Length == 0 ? "Nothing picked yet."
                 : "No songs match.";

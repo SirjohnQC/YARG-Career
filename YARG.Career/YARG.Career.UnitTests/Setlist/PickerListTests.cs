@@ -110,5 +110,18 @@ namespace YARG.Career.UnitTests.Setlist
             Assert.That(PickerList.Counter(40), Is.EqualTo("40 picked · 8 venues"));
             Assert.That(PickerList.Counter(41), Is.EqualTo("41 picked · 8 venues · extras used for rerolls"));
         }
+
+        [Test]
+        public void SearchLine_TellsHowToClear()
+        {
+            var list = new PickerList(Many(3), null);
+            Assert.That(list.SearchLine(), Is.EqualTo(""));
+            list.Search = "zep";
+            Assert.That(list.SearchLine(), Is.EqualTo("search: \"zep\"  (Yellow clears)"));
+            list.PickedOnly = true;
+            Assert.That(list.SearchLine(), Is.EqualTo("search: \"zep\"  (Yellow clears)  ·  picked only"));
+            list.Search = "";
+            Assert.That(list.SearchLine(), Is.EqualTo("picked only"));
+        }
     }
 }

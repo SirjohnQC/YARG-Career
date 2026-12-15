@@ -118,6 +118,17 @@ namespace YARG.Career.Setlist
 
         public int Dots(ScoredSong s) => s != null && _dots.TryGetValue(s.Hash, out int d) ? d : 1;
 
+        /// <summary>The line under the header: the active search (and how to clear it) and the picked-only mark.</summary>
+        public string SearchLine()
+        {
+            string line = _search.Length > 0 ? $"search: \"{_search}\"  (Yellow clears)" : "";
+            if (_pickedOnly)
+            {
+                line += line.Length > 0 ? "  ·  picked only" : "picked only";
+            }
+            return line;
+        }
+
         public string Counter() => Counter(PickedEligibleCount);
 
         public static string Counter(int picked)
