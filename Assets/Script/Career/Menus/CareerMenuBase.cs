@@ -233,7 +233,42 @@ namespace YARG.Career.Menus
             {
                 return;
             }
-            Manager.PopMenu();
+            if (BackTurnsPage)
+            {
+                TurnBack(Manager.PopMenu);
+            }
+            else
+            {
+                Manager.PopMenu();
+            }
+        }
+
+        /// <summary>Whether Back turns the page (false where Back leaves career mode).</summary>
+        protected virtual bool BackTurnsPage => true;
+
+        /// <summary>Runs a menu switch to a deeper career screen behind a forward page turn.</summary>
+        protected static void TurnForward(Action swap)
+        {
+            Turn(true, swap);
+        }
+
+        /// <summary>Runs a menu switch to an earlier career screen behind a backward page turn.</summary>
+        protected static void TurnBack(Action swap)
+        {
+            Turn(false, swap);
+        }
+
+        private static void Turn(bool forward, Action swap)
+        {
+            var turn = CareerPageTurn.Instance;
+            if (turn != null)
+            {
+                turn.Turn(forward, swap);
+            }
+            else
+            {
+                swap();
+            }
         }
 
         // ---- Rows ----

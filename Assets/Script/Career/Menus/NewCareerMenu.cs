@@ -307,7 +307,7 @@ namespace YARG.Career.Menus
                     await Message("Slot taken", $"Slot {_slot} already has a career.");
                     if (!ct.IsCancellationRequested)
                     {
-                        Manager.PopMenu();
+                        TurnBack(Manager.PopMenu);
                     }
                     return;
             }
@@ -328,9 +328,12 @@ namespace YARG.Career.Menus
             }
 
             // Leave the slots menu under the map so Back from the map goes to the slots.
-            Manager.PopMenu();
-            CareerMenus.TierMap.SetSave(save);
-            Manager.PushMenu(MenuManager.Menu.CareerTierMap);
+            TurnForward(() =>
+            {
+                Manager.PopMenu();
+                CareerMenus.TierMap.SetSave(save);
+                Manager.PushMenu(MenuManager.Menu.CareerTierMap);
+            });
         }
 
         private void Done()

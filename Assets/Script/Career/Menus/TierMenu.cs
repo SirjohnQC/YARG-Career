@@ -342,13 +342,16 @@ namespace YARG.Career.Menus
                         // Awaited, so the outro's summary is applied and saved before any next TierIntro is requested.
                         await StoryPanel.TellAsync(_save, StoryBeatKind.TierOutro, plan.TierIndex, null, Tier.Name, ct);
                         CareerMenus.TierMap.FocusCurrentTier();
-                        Manager.PopMenu();
+                        TurnBack(Manager.PopMenu);
                         break;
                     case ReturnStep.FinalOutroThenSlots:
                         await StoryPanel.TellAsync(_save, StoryBeatKind.TierOutro, plan.TierIndex, null,
                             "Career complete", ct);
-                        Manager.PopMenu(); // to the map
-                        Manager.PopMenu(); // to the slots
+                        TurnBack(() =>
+                        {
+                            Manager.PopMenu(); // to the map
+                            Manager.PopMenu(); // to the slots
+                        });
                         break;
                 }
             }

@@ -150,6 +150,7 @@ namespace YARG.Career.Menus
                 stars.rectTransform.sizeDelta = new Vector2(80, 40);
                 stars.rectTransform.anchoredPosition = new Vector2(30, 0);
                 pin.OnConfirm = () => Guarded(() => OpenTier(index));
+                pin.OpensPage = true;
             }
             pin.OnLeft = () => Guarded(() => Group.SelectAt(Mathf.Max(0, index - 1)));
             pin.OnRight = () => Guarded(() => Group.SelectAt(Mathf.Min(_pins.Count - 1, index + 1)));
@@ -264,7 +265,7 @@ namespace YARG.Career.Menus
         {
             _selected = index;
             CareerMenus.Tier.SetContext(_save, index, null, null);
-            Manager.PushMenu(MenuManager.Menu.CareerTier);
+            TurnForward(() => Manager.PushMenu(MenuManager.Menu.CareerTier));
         }
 
         private async UniTaskVoid Locked()

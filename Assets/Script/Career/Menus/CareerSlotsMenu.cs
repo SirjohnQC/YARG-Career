@@ -30,6 +30,9 @@ namespace YARG.Career.Menus
         private readonly RectTransform[] _cardExtras = new RectTransform[CareerStore.SlotCount];
         private static readonly float[] CardTilts = { -2f, 1f, -1f };
 
+        // Back from the save cards leaves career mode: no page turn.
+        protected override bool BackTurnsPage => false;
+
         protected override void BuildContent(string title)
         {
             GarageBackdrop.Create(transform, "<color=#A13B30>00</color> / THE LINEUP");
@@ -137,14 +140,17 @@ namespace YARG.Career.Menus
                     case SlotState.Empty:
                         FillEmpty(i);
                         _cards[i].OnConfirm = () => Guarded(() => NewCareer(captured));
+                        _cards[i].OpensPage = true;
                         break;
                     case SlotState.Ok:
                         FillCareer(i, _saves[i]);
                         _cards[i].OnConfirm = () => Guarded(() => Open(captured));
+                        _cards[i].OpensPage = true;
                         break;
                     default:
                         FillDamaged(i);
                         _cards[i].OnConfirm = () => Guarded(() => Damaged(captured).Forget());
+                        _cards[i].OpensPage = false;
                         break;
                 }
                 AddNavigatable(_cards[i], null);
@@ -254,7 +260,7 @@ namespace YARG.Career.Menus
                 return;
             }
             CareerMenus.NewCareer.SetSlot(slot);
-            Manager.PushMenu(MenuManager.Menu.NewCareer);
+            TurnForward(() => Manager.PushMenu(MenuManager.Menu.NewCareer));
         }
 
         private void Open(int slot)
@@ -265,7 +271,7 @@ namespace YARG.Career.Menus
                 return;
             }
             CareerMenus.TierMap.SetSave(save);
-            Manager.PushMenu(MenuManager.Menu.CareerTierMap);
+            TurnForward(() => Manager.PushMenu(MenuManager.Menu.CareerTierMap));
         }
 
         private async UniTaskVoid Damaged(int slot)

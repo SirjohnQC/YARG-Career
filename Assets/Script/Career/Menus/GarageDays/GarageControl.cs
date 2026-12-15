@@ -25,6 +25,9 @@ namespace YARG.Career.Menus
 
         /// <summary>The career sound played on confirm (setlist songs use SelectGig).</summary>
         public CareerSound ConfirmSound = CareerSound.Select;
+
+        /// <summary>True when confirming opens another career page: the page turn's sound plays instead.</summary>
+        public bool OpensPage;
         public Action OnLeft;
         public Action OnRight;
 
@@ -73,7 +76,7 @@ namespace YARG.Career.Menus
 
         public override void Confirm()
         {
-            if (OnConfirm != null)
+            if (OnConfirm != null && !OpensPage)
             {
                 CareerSounds.Play(ConfirmSound);
             }
