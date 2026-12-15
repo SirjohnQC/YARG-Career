@@ -149,6 +149,16 @@ Sheet content (mockup option A): black strip with song title; "{artist} · {inst
 - [ ] **Step 1:** Implement; Unity compile pass → 0 `error CS`.
 - [ ] **Step 2: Commit** `feat(career): Garage Days gig report on the score screen`
 
+### Task 5b: Build version on the career page (owner request 2026-12-15)
+
+**Files:**
+- Create: `YARG.Career/YARG.Career/CareerVersion.cs` (`public static class CareerVersion { public const string Version = "0.1.0"; public static string Label => $"YARG Career v{Version}"; }`)
+- Test: `YARG.Career/YARG.Career.UnitTests/CareerVersionTests.cs` — `Label_ReadsYargCareerAndVersion`: `Assert.That(CareerVersion.Label, Is.EqualTo("YARG Career v0.1.0"))`.
+- Modify: `Assets/Script/Career/Menus/CareerSlotsMenu.cs` — the label in small Special Elite, dim ink, bottom-right of the page above the help bar.
+
+- [ ] RED (test before the class) → GREEN; Unity compile → 0 `error CS`; commit `feat(career): build version on the career page`.
+- The release tag in Task 7 is `career-v{CareerVersion.Version}`.
+
 ### Task 6: Build, push, playtest
 
 - [ ] Back up `D:\YARG-Career\Build\Play Career.bat`; build player (`-buildWindows64Player "D:/YARG-Career/Build/YARG.exe"`) → `Build Finished, Result: Success.`, 0 `error CS`; bat still present.
@@ -177,7 +187,8 @@ if exist "%YARC%" (
 - [ ] **Step 2: HOW TO PLAY.txt** — plain steps: unzip anywhere; install YARC Launcher (https://yarg.in) and download the official setlist (free) or add your own songs in Settings → Songs; double-click "Play Career.bat"; Windows SmartScreen "More info → Run anyway"; saves live in `career-data`; license LGPL-3.0, source link https://github.com/SirjohnQC/YARG-Career.
 - [ ] **Step 3: `make_release.py <build_dir> <out_zip>`** — zips the build into a top folder `YARG-Career/`, excluding `*_BurstDebugInformation_DoNotShip`, `YARG.provenance.json` and the build's own `Play Career.bat`, then adds the two release files. Verify: `python -I YARG.Career/tools/make_release.py D:/YARG-Career/Build <scratch>/YARG-Career-v0.1.0-win64.zip` and list the zip → contains `YARG-Career/YARG.exe`, `YARG-Career/Play Career.bat`, `YARG-Career/HOW TO PLAY.txt`, no `DoNotShip`, no `D:\` path inside the bat; size < 2 GB.
 - [ ] **Step 4: Pre-public scan** — `git log -p backup/career | grep -E -i "ghp_|sk-[a-z0-9]{20}|api[_-]?key\s*=|password\s*="` and `git grep -i "sirjohn\|jocloutier"` → nothing outside expected false positives (read each hit; stop and report any real secret).
-- [ ] **Step 5: Commit** the three files `chore(career): portable launcher and release zip script`; push `backup`.
+- [ ] **Step 4b: Repo front page** (owner request) — keep YARG's README as `docs/YARG-README.md` (git mv) and write a new root `README.md`: title + one-line pitch; a big "⬇ Download the latest release" link to `https://github.com/SirjohnQC/YARG-Career/releases/latest`; 2–3 screenshots in `docs/images/` (owner's setlist screenshot `C:\Users\Sirjohn\Pictures\Screenshots\Screenshot 2026-12-15 134635.png`, plus tour map / fame page / gig report captured from the player if available); "What's in it" (tiers + encores, AI story with your manager, fame + reroll, Garage Days scrapbook look, sounds); "How to play" (the HOW TO PLAY steps); "Built on YARG" credit with link to https://github.com/YARC-Official/YARG, "unofficial, not affiliated"; license LGPL-3.0. Also `gh repo edit SirjohnQC/YARG-Career --description "Guitar Hero-style career mode for YARG: venues, encores, fame, and a story that writes itself." --add-topic yarg,rhythm-game,guitar-hero,career-mode,unity`.
+- [ ] **Step 5: Commit** the README, images and `chore(career): portable launcher and release zip script`; push `backup`.
 - [ ] **Step 6: Go public and release** (owner approved 2026-12-15):
   `gh repo edit SirjohnQC/YARG-Career --visibility public --accept-visibility-change-consequences`;
   `gh release create career-v0.1.0 <zip> --repo SirjohnQC/YARG-Career --target career --title "YARG Career v0.1.0" --notes-file <notes>` (notes: what it is, the HOW TO PLAY steps, "unofficial fork of YARG, not affiliated with YARC").
