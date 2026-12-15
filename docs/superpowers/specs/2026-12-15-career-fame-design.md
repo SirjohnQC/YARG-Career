@@ -92,8 +92,8 @@ A venue already unlocked stays unlocked; the wall is only checked when an encore
 - **What the player sees** *(my call)*, after the song reaction as today:
   - Wall: venue outro (as today), then the manager-wall moment, then the tour map, with the road drawn closed.
   - Reached: the "+N FAME" stamp is replaced by the manager call-back, then back to the tour map so the
-    player sees the road open. If the same result also unlocked an encore, the encore intro is told first
-    and the call-back after it.
+    player sees the road open. If the same result also unlocked an encore, the call-back is told first and the
+    encore intro after it (changed while planning: the encore intro can launch the encore, so it goes last).
   - Otherwise the stamp shows on every pass (Medium+), "+0 FAME" included, and the player stays on the setlist.
 - **Stamp data** *(my call)*. Before recording, the score screen notes the song's old exact best and the band's
   old fame on `CareerSession` return fields (like the existing return fields); the setlist reads them back.
