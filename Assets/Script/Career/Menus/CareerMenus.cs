@@ -24,6 +24,7 @@ namespace YARG.Career.Menus
         public static NewCareerMenu NewCareer { get; private set; }
         public static TierMapMenu TierMap { get; private set; }
         public static TierMenu Tier { get; private set; }
+        public static FameMenu Fame { get; private set; }
 
         public static bool Built { get; private set; }
 
@@ -52,6 +53,7 @@ namespace YARG.Career.Menus
             NewCareer = null;
             TierMap = null;
             Tier = null;
+            Fame = null;
 
             try
             {
@@ -79,6 +81,7 @@ namespace YARG.Career.Menus
                 NewCareer = CreateMenu<NewCareerMenu>(menuManager, MenuManager.Menu.NewCareer, "New Career");
                 TierMap = CreateMenu<TierMapMenu>(menuManager, MenuManager.Menu.CareerTierMap, "Tour");
                 Tier = CreateMenu<TierMenu>(menuManager, MenuManager.Menu.CareerTier, "Gig");
+                Fame = CreateMenu<FameMenu>(menuManager, MenuManager.Menu.CareerFame, "Fame");
 
                 // Without the page turn the menus still switch, just instantly.
                 try
@@ -96,7 +99,7 @@ namespace YARG.Career.Menus
             catch (Exception e)
             {
                 YargLogger.LogException(e, "Career: failed to build the career menus; career mode is unavailable");
-                foreach (var menu in new Component[] { Slots, NewCareer, TierMap, Tier })
+                foreach (var menu in new Component[] { Slots, NewCareer, TierMap, Tier, Fame })
                 {
                     if (menu != null)
                     {
@@ -107,6 +110,7 @@ namespace YARG.Career.Menus
                 NewCareer = null;
                 TierMap = null;
                 Tier = null;
+                Fame = null;
             }
         }
 
@@ -124,7 +128,7 @@ namespace YARG.Career.Menus
 
             var save = CareerSession.ReturnSave;
             var plan = CareerFlow.PlanReturn(CareerSession.PendingReaction, CareerSession.LastOutcome,
-                CareerSession.ReturnTierIndex, save != null && Fame.Applies(save));
+                CareerSession.ReturnTierIndex, save != null && Progression.Fame.Applies(save));
             var reaction = CareerSession.PendingReaction;
 
             // Consumed once, whatever happens next, so a failure can't loop.

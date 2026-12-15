@@ -23,6 +23,7 @@ namespace YARG.Menu
             NewCareer,
             CareerTierMap,
             CareerTier,
+            CareerFame, // CAREER: the fame page
         }
 
         /// <summary>

@@ -34,10 +34,7 @@ namespace YARG.Career.Menus
         private readonly List<GarageControl> _pins = new();
 
         // Fame (Medium and up): the meter under the map and the manager's note while a venue waits on fame.
-        private RectTransform _meter;
-        private RectTransform _meterFill;
-        private RectTransform _meterMark;
-        private TextMeshProUGUI _meterText;
+        private FameMeter _meter;
         private RectTransform _managerNote;
         private TextMeshProUGUI _managerText;
         // The venue waiting on fame (its previous encore is passed), or -1.
@@ -95,6 +92,10 @@ namespace YARG.Career.Menus
                 "Menu.Common.Previous", () => GarageControl.Step(Group.SelectedBehaviour as GarageControl, false)));
             entries.Add(new NavigationScheme.Entry(MenuAction.Right,
                 "Menu.Common.Next", () => GarageControl.Step(Group.SelectedBehaviour as GarageControl, true)));
+            if (Fame.Applies(_save))
+            {
+                entries.Add(new NavigationScheme.Entry(MenuAction.Blue, "Menu.Common.Fame", () => Guarded(OpenFame)));
+            }
             return entries;
         }
 
@@ -308,40 +309,22 @@ namespace YARG.Career.Menus
             TurnForward(() => Manager.PushMenu(MenuManager.Menu.CareerTier));
         }
 
+        private void OpenFame()
+        {
+            CareerMenus.Fame.SetContext(_save);
+            TurnForward(() => Manager.PushMenu(MenuManager.Menu.CareerFame));
+        }
+
         private int FameNeeded()
         {
             return _waiting < 0 ? 0 : Math.Max(0, Fame.Required(_save, _waiting) - Fame.BandFame(_save));
         }
 
-        /// <summary>"FAME", an ink track with a red fill and a mark at the next venue's requirement, and the numbers.</summary>
+        /// <summary>The shared fame meter, under the map.</summary>
         private void BuildMeter()
         {
-            _meter = CareerMenus.NewRect("FameMeter", transform);
-            GarageDays.At(_meter, 70, 978, 820, 74);
-            var label = GarageDays.Hand(_meter, "FAME", 30, GarageDays.Paper);
-            label.alignment = TextAlignmentOptions.MidlineLeft;
-            GarageDays.At(label.rectTransform, 0, 0, 110, 40);
-
-            var track = CareerMenus.NewImage("Track", _meter, GarageDays.Input);
-            track.raycastTarget = false;
-            GarageDays.At(track.rectTransform, 120, 13, 640, 14);
-            var fill = CareerMenus.NewImage("Fill", track.rectTransform, GarageDays.Red);
-            fill.raycastTarget = false;
-            _meterFill = fill.rectTransform;
-            _meterFill.anchorMin = Vector2.zero;
-            _meterFill.anchorMax = new Vector2(0, 1);
-            _meterFill.offsetMin = _meterFill.offsetMax = Vector2.zero;
-            var mark = CareerMenus.NewImage("Mark", track.rectTransform, GarageDays.Ink);
-            mark.raycastTarget = false;
-            _meterMark = mark.rectTransform;
-            _meterMark.anchorMin = _meterMark.anchorMax = new Vector2(0, 0.5f);
-            _meterMark.sizeDelta = new Vector2(5, 28);
-
-            _meterText = GarageDays.Text("Numbers", _meter, GarageDays.TypeFont, 22, GarageDays.Paper);
-            _meterText.alignment = TextAlignmentOptions.MidlineLeft;
-            _meterText.textWrappingMode = TextWrappingModes.NoWrap;
-            GarageDays.At(_meterText.rectTransform, 120, 36, 700, 34);
-            _meter.gameObject.SetActive(false);
+            _meter = FameMeter.Build(transform, GarageDays.Paper, 820);
+            GarageDays.At(_meter.Root, 70, 978, 820, 74);
         }
 
         private void ShowMeter(bool show)
@@ -350,34 +333,14 @@ namespace YARG.Career.Menus
             {
                 return;
             }
-            _meter.gameObject.SetActive(show);
-            if (!show)
+            if (show)
             {
-                return;
+                _meter.Show(_save);
             }
-
-            int fame = Fame.BandFame(_save);
-            int goal = Fame.NextGoalTier(_save);
-            if (goal < 0)
+            else
             {
-                _meterFill.anchorMax = new Vector2(1, 1);
-                _meterMark.gameObject.SetActive(false);
-                _meterText.text = $"{fame} fame";
-                return;
+                _meter.SetActive(false);
             }
-
-            // The track runs past the requirement so its mark reads as a line to cross, not the end of the bar.
-            int required = Fame.Required(_save, goal);
-            float max = Mathf.Max(required * 1.25f, fame, 1f);
-            _meterFill.anchorMax = new Vector2(Mathf.Clamp01(fame / max), 1);
-            _meterMark.gameObject.SetActive(true);
-            float at = Mathf.Clamp01(required / max);
-            _meterMark.anchorMin = _meterMark.anchorMax = new Vector2(at, 0.5f);
-            _meterMark.anchoredPosition = Vector2.zero;
-            string venue = _save.Tiers[goal].Name;
-            _meterText.text = fame >= required
-                ? $"{fame} / {required}  ·  enough for {venue}"
-                : $"{fame} / {required}  ·  <color=#{ColorUtility.ToHtmlStringRGB(GarageDays.Red)}>need {required - fame} more for {venue}</color>";
         }
 
         /// <summary>While a venue waits on fame, the manager's last word on it, taped by the meter.</summary>
