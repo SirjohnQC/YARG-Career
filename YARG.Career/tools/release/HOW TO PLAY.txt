@@ -22,8 +22,9 @@ your band's manager.
 Good to know
 - Your career saves live in the "career-data" folder next to the game.
   Keep it if you move or update the game.
-- Optional: the story can be written live by a local AI. Install Ollama
-  (https://ollama.com) and run:  ollama pull hermes3:8b
+- Optional: the story can be written live by a local AI. Double-click
+  "Install Story AI.bat": it installs Ollama (https://ollama.com) and
+  downloads the story model (hermes3:8b, about 4.7 GB). Safe to run again.
   Without it, the manager still talks; the lines are just less varied.
 - A guitar controller, keyboard or gamepad all work. Set them up in YARG
   when it asks for a profile.
