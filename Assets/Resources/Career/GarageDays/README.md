@@ -9,8 +9,8 @@ from `Career/GarageDays/<name>`; the menus fall back to flat colours and YARG's 
 | `paper.png` | Procedural (Python/Pillow): tileable cream paper grain with fibres. |
 | `paper_torn_edge.png` | Procedural: torn paper edge strip, paper side down. |
 | `tape.png` | Procedural: masking-tape piece with ragged ends. |
-| `halftone.png` | Procedural: tileable 45° halftone dots, black on transparent. |
-| `grain.png` | Procedural: tileable photocopy speckle, black on transparent. |
+| `halftone.png` | Procedural: tileable 45° halftone dots, white on transparent (tinted in code). |
+| `grain.png` | Procedural: tileable photocopy speckle, white on transparent (tinted in code). |
 | `scribble_outline.png` | Procedural: hand-drawn marker rectangle, white (tinted in code), 9-sliced. |
 | `underline.png` | Procedural: marker underline stroke, white (tinted in code). |
 

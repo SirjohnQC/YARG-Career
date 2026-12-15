@@ -42,11 +42,23 @@ namespace YARG.Career.Menus
 
         protected static MenuManager Manager => MenuManager.Instance;
 
+        /// <summary>This menu's navigation group (its focusable items, in order).</summary>
+        protected NavigationGroup Group => _group;
+
         internal void BuildLayout(string title, NavigationGroup group)
         {
             _group = group;
             _group.SelectionChanged += OnSelectionChanged;
+            BuildContent(title);
+        }
 
+        /// <summary>
+        /// Builds the menu's visuals. The default is the plain header, list panel, status line and details
+        /// text. A themed menu overrides this, builds its own items with <see cref="AddNavigatable"/>, and
+        /// hands its status/progress/details widgets in with <see cref="UseStatusViews"/>.
+        /// </summary>
+        protected virtual void BuildContent(string title)
+        {
             // Header bar (cloned from the profile list), or a plain title.
             if (CareerMenus.HeaderTemplate != null)
             {
@@ -166,7 +178,7 @@ namespace YARG.Career.Menus
 
         private void Update()
         {
-            if (_progressRoot.gameObject.activeSelf)
+            if (_progressRoot != null && _progressFill != null && _progressRoot.gameObject.activeSelf)
             {
                 float p = Mathf.Clamp01(_progress);
                 _progressFill.anchorMax = new Vector2(p, 1f);
@@ -202,14 +214,17 @@ namespace YARG.Career.Menus
         {
             _group.ClearNavigatables();
             _rowDetails.Clear();
-            foreach (Transform child in _list)
+            if (_list != null)
             {
-                // Detach first so the layout and later row lookups never see it again.
-                child.gameObject.SetActive(false);
-                Destroy(child.gameObject);
+                foreach (Transform child in _list)
+                {
+                    // Detach first so the layout and later row lookups never see it again.
+                    child.gameObject.SetActive(false);
+                    Destroy(child.gameObject);
+                }
+                _list.DetachChildren();
             }
-            _list.DetachChildren();
-            _details.text = "";
+            SetDetailsText("");
         }
 
         /// <summary>Adds a list row. The action is ignored while the menu is busy.</summary>
@@ -232,8 +247,46 @@ namespace YARG.Career.Menus
                     onConfirm();
                 }
             });
-            _group.AddNavigatable(button);
-            _rowDetails[button] = details ?? "";
+            AddNavigatable(button, details);
+        }
+
+        /// <summary>Adds a focusable item (in navigation order) with the details text shown while it's selected.</summary>
+        protected void AddNavigatable(NavigatableBehaviour item, string details)
+        {
+            _group.AddNavigatable(item);
+            _rowDetails[item] = details ?? "";
+        }
+
+        /// <summary>Changes an item's details text; shows it at once if the item is selected.</summary>
+        protected void SetDetails(NavigatableBehaviour item, string details)
+        {
+            _rowDetails[item] = details ?? "";
+            if (_group.SelectedBehaviour == item)
+            {
+                SetDetailsText(_rowDetails[item]);
+            }
+        }
+
+        /// <summary>For themed menus: the widgets that show status, progress and details. Any may be null.</summary>
+        protected void UseStatusViews(TextMeshProUGUI status, RectTransform progressRoot, RectTransform progressFill,
+            TextMeshProUGUI details)
+        {
+            _status = status;
+            _progressRoot = progressRoot;
+            _progressFill = progressFill;
+            _details = details;
+            if (_progressRoot != null)
+            {
+                _progressRoot.gameObject.SetActive(false);
+            }
+        }
+
+        private void SetDetailsText(string text)
+        {
+            if (_details != null)
+            {
+                _details.text = text;
+            }
         }
 
         /// <summary>Selects a row by index (clamped) and makes this menu's list the current navigation group.</summary>
@@ -245,31 +298,34 @@ namespace YARG.Career.Menus
             }
             index = Mathf.Clamp(index, 0, _group.Count - 1);
             _group.SelectAt(index);
-            _details.text = _group.SelectedBehaviour != null && _rowDetails.TryGetValue(_group.SelectedBehaviour, out var d) ? d : "";
+            SetDetailsText(_group.SelectedBehaviour != null && _rowDetails.TryGetValue(_group.SelectedBehaviour, out var d) ? d : "");
         }
 
         protected int SelectedRow => _group.SelectedIndex ?? 0;
 
         private void OnSelectionChanged(NavigatableBehaviour selected, SelectionOrigin origin)
         {
-            _details.text = selected != null && _rowDetails.TryGetValue(selected, out var d) ? d : "";
+            SetDetailsText(selected != null && _rowDetails.TryGetValue(selected, out var d) ? d : "");
         }
 
         // ---- Status and progress ----
 
         protected void SetStatus(string text)
         {
-            _status.text = text ?? "";
+            if (_status != null)
+            {
+                _status.text = text ?? "";
+            }
         }
 
         /// <summary>Shows the progress bar at the given fraction, or hides it with null.</summary>
         protected void SetProgress(float? value)
         {
-            if (_progressRoot == null)
+            _progress = value ?? -1f;
+            if (_progressRoot == null || _progressFill == null)
             {
                 return;
             }
-            _progress = value ?? -1f;
             _progressRoot.gameObject.SetActive(value.HasValue);
             _progressFill.anchorMax = new Vector2(Mathf.Clamp01(value ?? 0f), 1f);
         }
