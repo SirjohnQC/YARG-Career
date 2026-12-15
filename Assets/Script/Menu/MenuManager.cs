@@ -24,6 +24,7 @@ namespace YARG.Menu
             CareerTierMap,
             CareerTier,
             CareerFame, // CAREER: the fame page
+            CareerSongPicker, // CAREER: pick your own songs
         }
 
         /// <summary>

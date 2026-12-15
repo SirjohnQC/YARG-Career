@@ -25,6 +25,7 @@ namespace YARG.Career.Menus
         public static TierMapMenu TierMap { get; private set; }
         public static TierMenu Tier { get; private set; }
         public static FameMenu Fame { get; private set; }
+        public static SongPickerMenu SongPicker { get; private set; }
 
         public static bool Built { get; private set; }
 
@@ -54,6 +55,7 @@ namespace YARG.Career.Menus
             TierMap = null;
             Tier = null;
             Fame = null;
+            SongPicker = null;
 
             try
             {
@@ -82,6 +84,7 @@ namespace YARG.Career.Menus
                 TierMap = CreateMenu<TierMapMenu>(menuManager, MenuManager.Menu.CareerTierMap, "Tour");
                 Tier = CreateMenu<TierMenu>(menuManager, MenuManager.Menu.CareerTier, "Gig");
                 Fame = CreateMenu<FameMenu>(menuManager, MenuManager.Menu.CareerFame, "Fame");
+                SongPicker = CreateMenu<SongPickerMenu>(menuManager, MenuManager.Menu.CareerSongPicker, "Songs");
 
                 // Without the page turn the menus still switch, just instantly.
                 try
@@ -99,7 +102,7 @@ namespace YARG.Career.Menus
             catch (Exception e)
             {
                 YargLogger.LogException(e, "Career: failed to build the career menus; career mode is unavailable");
-                foreach (var menu in new Component[] { Slots, NewCareer, TierMap, Tier, Fame })
+                foreach (var menu in new Component[] { Slots, NewCareer, TierMap, Tier, Fame, SongPicker })
                 {
                     if (menu != null)
                     {
@@ -111,6 +114,7 @@ namespace YARG.Career.Menus
                 TierMap = null;
                 Tier = null;
                 Fame = null;
+                SongPicker = null;
             }
         }
 
