@@ -62,7 +62,7 @@ namespace YARG.Career.Progression
             else
             {
                 goal = Fame.NextGoalTier(save);
-                reached = goal >= 0 && fameAfter >= Fame.Required(save, goal);
+                reached = false; // only a pass that opened the venue says "enough for X!"; FameMeter words the rest
             }
             int required = goal >= 0 ? Fame.Required(save, goal) : 0;
 

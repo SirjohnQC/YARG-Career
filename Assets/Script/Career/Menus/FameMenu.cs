@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using TMPro;
+using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using YARG.Career.Model;
 using YARG.Career.Progression;
@@ -35,6 +37,9 @@ namespace YARG.Career.Menus
         private RectTransform _ledgerView;
         private RectTransform _ledgerContent;
         private RectTransform _moreList;
+        // Only the focused column's rows take clicks; a click on the other column focuses it first.
+        private CanvasGroup _ledgerClicks;
+        private CanvasGroup _moreClicks;
         private TextMeshProUGUI _moreEmpty;
         private TextMeshProUGUI _tipText;
 
@@ -78,8 +83,11 @@ namespace YARG.Career.Menus
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 40f;
-            CareerMenus.NewImage("WheelCatcher", _ledgerView, Color.clear).transform.SetAsFirstSibling();
-            GarageDays.Stretch((RectTransform) _ledgerView.GetChild(0));
+            var wheel = CareerMenus.NewImage("WheelCatcher", _ledgerView, Color.clear);
+            wheel.transform.SetAsFirstSibling();
+            GarageDays.Stretch(wheel.rectTransform);
+            wheel.gameObject.AddComponent<ColumnClick>().OnClick = () => Focus(true);
+            _ledgerClicks = _ledgerContent.gameObject.AddComponent<CanvasGroup>();
 
             // Right page: where to get more.
             var right = GarageDays.PaperSheet(transform, 1f);
@@ -94,8 +102,12 @@ namespace YARG.Career.Menus
             heading.alignment = TextAlignmentOptions.MidlineLeft;
             GarageDays.At(heading.rectTransform, 44, 34, 780, 72);
 
+            var moreCatcher = CareerMenus.NewImage("ColumnCatcher", right, Color.clear);
+            GarageDays.At(moreCatcher.rectTransform, 30, 120, 800, 540);
+            moreCatcher.gameObject.AddComponent<ColumnClick>().OnClick = () => Focus(false);
             _moreList = CareerMenus.NewRect("More", right);
             GarageDays.At(_moreList, 30, 120, 800, 540);
+            _moreClicks = _moreList.gameObject.AddComponent<CanvasGroup>();
             _moreEmpty = GarageDays.Hand(right, "Every song is maxed out. Legend status.", 40, GarageDays.Red);
             _moreEmpty.alignment = TextAlignmentOptions.Center;
             _moreEmpty.textWrappingMode = TextWrappingModes.Normal;
@@ -279,6 +291,10 @@ namespace YARG.Career.Menus
                 else _moreIndex = at;
             }
             _onLedger = ledger;
+            // YARG's NavigationGroup never unsubscribes a removed row, so a click on a row outside the group
+            // would throw: the unfocused column's rows ignore the pointer.
+            _ledgerClicks.blocksRaycasts = ledger;
+            _moreClicks.blocksRaycasts = !ledger;
 
             ClearRows();
             foreach (var row in rows)
@@ -325,6 +341,14 @@ namespace YARG.Career.Menus
             }
             CareerMenus.Tier.SetContext(_save, line.TierIndex, null, null, line.Song.SongHash);
             TurnForward(() => Manager.PushMenu(MenuManager.Menu.CareerTier));
+        }
+
+        /// <summary>A click on a column's empty area or its rows while unfocused: focuses that column.</summary>
+        private sealed class ColumnClick : MonoBehaviour, IPointerDownHandler
+        {
+            public Action OnClick;
+
+            public void OnPointerDown(PointerEventData eventData) => OnClick?.Invoke();
         }
     }
 }

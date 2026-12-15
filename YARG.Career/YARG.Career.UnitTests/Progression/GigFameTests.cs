@@ -105,6 +105,19 @@ namespace YARG.Career.UnitTests.Progression
         }
 
         [Test]
+        public void GigFame_EnoughFameButNothingReached_NotMarkedReached()
+        {
+            // Venue 2 is open but not done; the goal is venue 3, which fame alone can't open yet.
+            var save = FameTests.MakeSave(3);
+            ClearTier(save, 0, 5f);
+            Assume.That(save.Tiers[1].Unlocked, Is.True);
+            var r = Play(save, 1, "t1s0", 5f);
+            Assume.That(r.GoalTier, Is.EqualTo(2));
+            Assume.That(r.FameAfter, Is.GreaterThanOrEqualTo(r.GoalRequired));
+            Assert.That(r.GoalReached, Is.False);
+        }
+
+        [Test]
         public void GigFame_Easy_HidesFameKeepsStamp()
         {
             var r = Play(FameTests.MakeSave(2, CoreDifficulty.Easy), 0, "t0s0", 4f);
