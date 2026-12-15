@@ -255,6 +255,124 @@ namespace YARG.Career.Menus
             return control;
         }
 
+        /// <summary>
+        /// A taped index card: a handwritten title, a typed body and a slot (bottom-right) for a thumbnail.
+        /// </summary>
+        public static GarageControl IndexCard(Transform parent, string name, out TextMeshProUGUI title,
+            out TextMeshProUGUI body, out RectTransform thumb)
+        {
+            var control = Make(name, parent, GarageDays.PhotoWhite, out var card);
+            var shadow = CareerMenus.NewImage("Shadow", control.transform, new Color(0, 0, 0, 0.45f));
+            GarageDays.Stretch(shadow.rectTransform, 10, -14, -10, 14);
+            shadow.transform.SetAsFirstSibling();
+            // The card body is the control's own image; give it the paper grain and ruled lines.
+            card.sprite = GarageDays.LoadSprite("paper");
+            card.type = Image.Type.Tiled;
+            card.color = card.sprite != null ? new Color(1f, 1f, 1f, 1f) : GarageDays.PhotoWhite;
+            for (int i = 0; i < 9; i++)
+            {
+                var line = CareerMenus.NewImage("Rule", control.transform, new Color(0.35f, 0.47f, 0.6f, 0.22f));
+                CareerMenus.Place(line.rectTransform, new Vector2(0, 1), new Vector2(1, 1),
+                    new Vector2(24, -150 - i * 44), new Vector2(-24, -148 - i * 44));
+            }
+            var margin = CareerMenus.NewImage("Margin", control.transform, new Color(GarageDays.Red.r, GarageDays.Red.g,
+                GarageDays.Red.b, 0.35f));
+            CareerMenus.Place(margin.rectTransform, new Vector2(0, 0), new Vector2(0, 1), new Vector2(70, 0), new Vector2(72, 0));
+
+            var tape = GarageDays.Tape(control.transform, -3f);
+            tape.anchorMin = tape.anchorMax = new Vector2(0.5f, 1f);
+            tape.anchoredPosition = new Vector2(0, 4);
+
+            title = GarageDays.Text("Title", control.transform, GarageDays.HandFont, 50, GarageDays.DarkText);
+            title.alignment = TextAlignmentOptions.TopLeft;
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 26;
+            title.fontSizeMax = 50;
+            CareerMenus.Place(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(90, -140), new Vector2(-28, -44));
+
+            body = GarageDays.Text("Body", control.transform, GarageDays.TypeFont, 26, GarageDays.DarkText);
+            body.alignment = TextAlignmentOptions.TopLeft;
+            body.textWrappingMode = TextWrappingModes.Normal;
+            body.overflowMode = TextOverflowModes.Truncate;
+            body.lineSpacing = 18;
+            CareerMenus.Place(body.rectTransform, Vector2.zero, Vector2.one, new Vector2(90, 30), new Vector2(-28, -160));
+            control.StampTarget = title;
+
+            thumb = CareerMenus.NewRect("Thumb", control.transform);
+            thumb.anchorMin = thumb.anchorMax = new Vector2(1, 0);
+            thumb.pivot = new Vector2(1, 0);
+            thumb.sizeDelta = new Vector2(170, 200);
+            thumb.anchoredPosition = new Vector2(-26, 26);
+            return control;
+        }
+
+        /// <summary>One line of a handwritten setlist: label on the left, a slot for stars on the right.</summary>
+        public static GarageControl SetlistRow(Transform parent, string name, out TextMeshProUGUI label,
+            out RectTransform starsSlot)
+        {
+            var control = Make(name, parent, new Color(GarageDays.Input.r, GarageDays.Input.g, GarageDays.Input.b, 0f), out _);
+            label = GarageDays.Text("Label", control.transform, GarageDays.HandFont, 38, GarageDays.DarkText);
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            GarageDays.Stretch(label.rectTransform, 12, 0, 230, 0);
+            control.StampTarget = label;
+
+            starsSlot = CareerMenus.NewRect("Stars", control.transform);
+            starsSlot.anchorMin = starsSlot.anchorMax = new Vector2(1, 0.5f);
+            starsSlot.pivot = new Vector2(1, 0.5f);
+            starsSlot.sizeDelta = new Vector2(210, 40);
+            starsSlot.anchoredPosition = new Vector2(-8, 0);
+            return control;
+        }
+
+        /// <summary>
+        /// A stop on the tour map: a pinned mini Polaroid (photo or an undeveloped frame) with the venue name
+        /// in marker under it. <paramref name="badge"/> (under the name) takes stars or a LOCKED stamp.
+        /// The control is 200×250; its centre is the pin.
+        /// </summary>
+        public static GarageControl Pin(Transform parent, string name, Sprite photo, string label, out RectTransform badge)
+        {
+            var control = Make(name, parent, new Color(0, 0, 0, 0f), out _);
+            control.GetComponent<RectTransform>().sizeDelta = new Vector2(200, 250);
+
+            var frame = CareerMenus.NewImage("Frame", control.transform, GarageDays.PhotoWhite);
+            frame.rectTransform.anchorMin = frame.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            frame.rectTransform.sizeDelta = new Vector2(124, 140);
+            frame.rectTransform.anchoredPosition = new Vector2(0, -76);
+            frame.rectTransform.localRotation = Quaternion.Euler(0, 0, ((name.GetHashCode() & 7) - 3.5f) * 1.2f);
+            var shade = CareerMenus.NewImage("Shadow", frame.transform, new Color(0, 0, 0, 0.4f));
+            GarageDays.Stretch(shade.rectTransform, 5, -7, -5, 7);
+            shade.transform.SetAsFirstSibling();
+            var pic = CareerMenus.NewImage("Photo", frame.transform, photo != null ? Color.white : GarageDays.Charcoal);
+            pic.sprite = photo;
+            pic.preserveAspect = photo != null;
+            GarageDays.Stretch(pic.rectTransform, 8, 24, 8, 8);
+            if (photo == null)
+            {
+                var q = GarageDays.Text("Unknown", pic.transform, GarageDays.HandFont, 44,
+                    new Color(GarageDays.Paper.r, GarageDays.Paper.g, GarageDays.Paper.b, 0.6f));
+                q.text = "?";
+                q.alignment = TextAlignmentOptions.Center;
+                GarageDays.Stretch(q.rectTransform);
+            }
+            var pinHead = GarageDays.Img("Pin", frame.transform, "pin", Color.white, GarageDays.Red);
+            pinHead.rectTransform.anchorMin = pinHead.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            pinHead.rectTransform.sizeDelta = new Vector2(40, 40);
+            pinHead.rectTransform.anchoredPosition = new Vector2(4, -6);
+
+            var text = GarageDays.Text("Name", control.transform, GarageDays.HandFont, 30, GarageDays.DarkText);
+            text.text = label;
+            text.alignment = TextAlignmentOptions.Center;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 18;
+            text.fontSizeMax = 30;
+            CareerMenus.Place(text.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(-10, 50), new Vector2(10, 98));
+            control.StampTarget = text;
+
+            badge = CareerMenus.NewRect("Badge", control.transform);
+            CareerMenus.Place(badge, Vector2.zero, new Vector2(1, 0), new Vector2(20, 6), new Vector2(-20, 46));
+            return control;
+        }
+
         private static void Wedge(Transform parent, Vector2 corner, float degrees)
         {
             var wedge = CareerMenus.NewImage("Corner", parent, GarageDays.Charcoal);

@@ -30,12 +30,22 @@ namespace YARG.Career.Menus
         private static readonly HashSet<string> Missing = new();
         private static TMP_FontAsset _titleFont;
         private static TMP_FontAsset _handFont;
+        private static TMP_FontAsset _typeFont;
 
         /// <summary>Condensed bold italic, for banners, labels and buttons.</summary>
         public static TMP_FontAsset TitleFont => _titleFont ??= LoadFont("BarlowCondensed-ExtraBoldItalic");
 
         /// <summary>Marker handwriting, for notes and captions.</summary>
         public static TMP_FontAsset HandFont => _handFont ??= LoadFont("PermanentMarker-Regular");
+
+        /// <summary>Typewriter face, for long reads (story beats, messages).</summary>
+        public static TMP_FontAsset TypeFont => _typeFont ??= LoadFont("SpecialElite-Regular");
+
+        /// <summary>The photo for a tier (0-based index; file Venues/venue_&lt;index+1&gt;), or null if there's none.</summary>
+        public static Sprite VenuePhoto(int tierIndex)
+        {
+            return tierIndex < 0 ? null : LoadSprite("Venues/venue_" + (tierIndex + 1));
+        }
 
         /// <summary>A sprite from the theme folder, or null (logged once) if it's missing.</summary>
         public static Sprite LoadSprite(string name)
@@ -187,14 +197,33 @@ namespace YARG.Career.Menus
             var frameGrain = Img("Grain", frame.transform, "paper", new Color(1, 1, 1, 0.35f), Color.clear, Image.Type.Tiled);
             Stretch(frameGrain.rectTransform);
 
-            var picture = CareerMenus.NewImage("Photo", root, photo != null ? Color.white : Olive);
+            var picture = CareerMenus.NewImage("Photo", root, photo != null ? Color.white : Charcoal);
             picture.sprite = photo;
-            picture.preserveAspect = true;
+            picture.preserveAspect = photo != null;
             // Square photo with the classic wide bottom margin.
             CareerMenus.Place(picture.rectTransform, Vector2.zero, Vector2.one, new Vector2(28, 140), new Vector2(-28, -28));
+            if (photo == null)
+            {
+                // No photo yet: an undeveloped frame with the place's name scrawled on it.
+                var grain = Img("Grain", picture.transform, "grain", new Color(Paper.r, Paper.g, Paper.b, 0.18f),
+                    Color.clear, Image.Type.Tiled);
+                Stretch(grain.rectTransform);
+                var scrawl = Text("Scrawl", picture.transform, HandFont, 64, new Color(Paper.r, Paper.g, Paper.b, 0.8f));
+                scrawl.text = caption;
+                scrawl.alignment = TextAlignmentOptions.Center;
+                scrawl.textWrappingMode = TextWrappingModes.Normal;
+                scrawl.enableAutoSizing = true;
+                scrawl.fontSizeMin = 24;
+                scrawl.fontSizeMax = 64;
+                scrawl.rectTransform.localRotation = Quaternion.Euler(0, 0, -6f);
+                Stretch(scrawl.rectTransform, 24, 24, 24, 24);
+            }
 
             var text = Text("Caption", root, HandFont, 40, DarkText);
             text.text = caption;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 22;
+            text.fontSizeMax = 40;
             text.alignment = TextAlignmentOptions.Center;
             CareerMenus.Place(text.rectTransform, Vector2.zero, new Vector2(1, 0), new Vector2(28, 24), new Vector2(-28, 130));
             return root;
@@ -247,6 +276,118 @@ namespace YARG.Career.Menus
             CareerMenus.Place(fill, Vector2.zero, new Vector2(0, 1), new Vector2(0, -6), new Vector2(0, 6));
             root.gameObject.SetActive(false);
             return root.rectTransform;
+        }
+
+        /// <summary>A map sheet: road-map paper, soft shadow, torn top edge, tape on both top corners.</summary>
+        public static RectTransform MapSheet(Transform parent, float tiltDegrees)
+        {
+            var root = CareerMenus.NewRect("MapSheet", parent);
+            root.localRotation = Quaternion.Euler(0, 0, tiltDegrees);
+
+            var shadow = CareerMenus.NewImage("Shadow", root, new Color(0, 0, 0, 0.45f));
+            Stretch(shadow.rectTransform, 10, -14, -10, 14);
+            var sheet = Img("Sheet", root, "map_paper", Color.white, Paper, Image.Type.Tiled);
+            Stretch(sheet.rectTransform);
+            var wash = Img("Halftone", root, "halftone", new Color(Brown.r, Brown.g, Brown.b, 0.05f),
+                Color.clear, Image.Type.Tiled);
+            Stretch(wash.rectTransform);
+            var edge = Img("TornEdge", root, "paper_torn_edge", Color.white, Color.clear);
+            CareerMenus.Place(edge.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -6), new Vector2(0, 30));
+
+            Corner(Tape(root, -38f), new Vector2(0, 1), new Vector2(40, -10));
+            Corner(Tape(root, 36f), new Vector2(1, 1), new Vector2(-40, -10));
+            return root;
+        }
+
+        private static void Corner(RectTransform rect, Vector2 anchor, Vector2 offset)
+        {
+            rect.anchorMin = anchor;
+            rect.anchorMax = anchor;
+            rect.anchoredPosition = offset;
+        }
+
+        /// <summary>
+        /// A row of <paramref name="max"/> hand-inked stars, the first <paramref name="count"/> filled red,
+        /// the rest faint. Each star is <paramref name="size"/> px; the root is sized to fit.
+        /// </summary>
+        public static RectTransform Stars(Transform parent, int count, int max, float size)
+        {
+            var root = CareerMenus.NewRect("Stars", parent);
+            float step = size * 1.08f;
+            root.sizeDelta = new Vector2(Mathf.Max(1, max) * step, size);
+            var faint = new Color(Brown.r, Brown.g, Brown.b, 0.35f);
+            for (int i = 0; i < max; i++)
+            {
+                bool lit = i < count;
+                var star = Img("Star", root, "star", lit ? Red : faint, lit ? Red : faint);
+                var rect = star.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0, 0.5f);
+                rect.sizeDelta = new Vector2(size, size);
+                rect.anchoredPosition = new Vector2(i * step + size / 2f, 0);
+                rect.localRotation = Quaternion.Euler(0, 0, (i % 2 == 0 ? -1 : 1) * 4f);
+            }
+            return root;
+        }
+
+        /// <summary>A sticky note with handwritten text (top-left, wraps, shrinks to fit). Place the root.</summary>
+        public static RectTransform StickyNote(Transform parent, float tiltDegrees, out TextMeshProUGUI text)
+        {
+            var root = CareerMenus.NewRect("StickyNote", parent);
+            root.localRotation = Quaternion.Euler(0, 0, tiltDegrees);
+            var shadow = CareerMenus.NewImage("Shadow", root, new Color(0, 0, 0, 0.35f));
+            Stretch(shadow.rectTransform, 6, -8, -6, 8);
+            var note = Img("Note", root, "sticky_note", Color.white, new Color32(0xE3, 0xD3, 0x92, 0xFF));
+            Stretch(note.rectTransform);
+
+            text = Text("Text", root, HandFont, 28, DarkText);
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.overflowMode = TextOverflowModes.Truncate;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 18;
+            text.fontSizeMax = 30;
+            text.alignment = TextAlignmentOptions.TopLeft;
+            text.lineSpacing = -10;
+            Stretch(text.rectTransform, 26, 22, 26, 26);
+            return root;
+        }
+
+        /// <summary>
+        /// A red rubber stamp (LOCKED, DAMAGED…): condensed text in a rough red frame, slightly faded.
+        /// Returns the text; its parent is the stamp, which the caller sizes and places.
+        /// </summary>
+        public static TextMeshProUGUI Stamp(Transform parent, string label, float tiltDegrees)
+        {
+            var root = CareerMenus.NewRect("Stamp", parent);
+            root.localRotation = Quaternion.Euler(0, 0, tiltDegrees);
+            var ink = new Color(Red.r, Red.g, Red.b, 0.85f);
+            var frame = Img("Frame", root, "scribble_outline", ink, Color.clear, Image.Type.Sliced);
+            Stretch(frame.rectTransform, -6, -6, -6, -6);
+            var text = Text("Text", root, TitleFont, 30, ink);
+            text.text = label;
+            text.fontStyle = FontStyles.Italic | FontStyles.UpperCase;
+            text.characterSpacing = 6;
+            text.alignment = TextAlignmentOptions.Center;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 12;
+            text.fontSizeMax = 40;
+            Stretch(text.rectTransform, 10, 2, 10, 2);
+            return text;
+        }
+
+        /// <summary>A handwritten red "you are here" mark: a scribbled ring with an ✕ beside it.</summary>
+        public static RectTransform YouAreHere(Transform parent)
+        {
+            var root = CareerMenus.NewRect("YouAreHere", parent);
+            var ring = Img("Ring", root, "scribble_outline", Red, Color.clear, Image.Type.Sliced);
+            Stretch(ring.rectTransform, -18, -18, -18, -18);
+            var mark = Hand(root, "x  you are here", 30, Red);
+            mark.alignment = TextAlignmentOptions.Left;
+            mark.rectTransform.anchorMin = mark.rectTransform.anchorMax = new Vector2(1, 0);
+            mark.rectTransform.pivot = new Vector2(0, 0.5f);
+            mark.rectTransform.sizeDelta = new Vector2(260, 44);
+            mark.rectTransform.anchoredPosition = new Vector2(10, 10);
+            mark.rectTransform.localRotation = Quaternion.Euler(0, 0, 8f);
+            return root;
         }
     }
 }
