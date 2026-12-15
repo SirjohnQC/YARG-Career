@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Cysharp.Threading.Tasks;
+using DG.Tweening;
 using YARG.Career.Model;
 using YARG.Career.Progression;
 using YARG.Core;
@@ -30,9 +31,128 @@ namespace YARG.Career.Menus
             _bandName = null;
         }
 
+        // Navigation order = visual order, top to bottom.
+        private const int BandRow = 0;
+        private const int DifficultyRow = 1;
+        private const int InstrumentRow = 2;
+
+        private const float FrontTilt = -1f;
+
+        private GarageControl _bandControl;
+        private GarageControl _difficultyControl;
+        private GarageControl _instrumentControl;
+        private GarageControl _startControl;
+        private TMPro.TextMeshProUGUI _bandText;
+        private TMPro.TextMeshProUGUI _instrumentText;
+        private Action<int> _selectDifficulty;
+        private UnityEngine.RectTransform _frontSheet;
+
+        protected override void BuildContent(string title)
+        {
+            GarageBackdrop.Create(transform, "<color=#A13B30>01</color> / THE BEGINNING");
+
+            // Paper: two crooked sheets (decoration), with the fields on an unrotated layer above them.
+            var back = GarageDays.PaperSheet(transform, 1.4f);
+            GarageDays.At(back, 74, 186, 1060, 700);
+            _frontSheet = GarageDays.PaperSheet(transform, FrontTilt);
+            GarageDays.At(_frontSheet, 60, 175, 1070, 700);
+
+            var form = CareerMenus.NewRect("Form", transform);
+            GarageDays.At(form, 60, 175, 1070, 700);
+
+            var banner = GarageDays.TitleBanner(form, "START A BAND.");
+            var bannerRect = (UnityEngine.RectTransform) banner.transform.parent;
+            GarageDays.At(bannerRect, -24, 36, 700, 112);
+            bannerRect.localRotation = UnityEngine.Quaternion.Euler(0, 0, 1.2f);
+
+            var scrawl = GarageDays.Hand(form, "est. in a garage", 30, GarageDays.Red);
+            GarageDays.At(scrawl.rectTransform, 760, 70, 280, 44);
+            scrawl.rectTransform.localRotation = UnityEngine.Quaternion.Euler(0, 0, 5f);
+
+            GarageDays.At(GarageDays.SectionLabel(form, "BAND NAME").rectTransform, 64, 178, 600, 34);
+            _bandControl = GarageControl.TextStrip(form, "Band", out _bandText);
+            GarageDays.At((UnityEngine.RectTransform) _bandControl.transform, 60, 216, 760, 84);
+
+            GarageDays.At(GarageDays.SectionLabel(form, "DIFFICULTY").rectTransform, 64, 330, 600, 34);
+            var difficultyNames = CareerFlow.OfferedDifficulties.Select(CareerFlow.DifficultyName).ToArray();
+            _difficultyControl = GarageControl.ChoiceRow(form, "Difficulty", difficultyNames, out _selectDifficulty);
+            GarageDays.At((UnityEngine.RectTransform) _difficultyControl.transform, 60, 368, 900, 76);
+
+            GarageDays.At(GarageDays.SectionLabel(form, "INSTRUMENT").rectTransform, 64, 474, 600, 34);
+            _instrumentControl = GarageControl.ArrowSelector(form, "Instrument", out _instrumentText);
+            GarageDays.At((UnityEngine.RectTransform) _instrumentControl.transform, 60, 512, 560, 76);
+
+            // Rehearsal note (details), status and the inked progress bar at the bottom of the sheet.
+            var note = GarageDays.Hand(form, "", 26, GarageDays.Brown);
+            note.textWrappingMode = TMPro.TextWrappingModes.Normal;
+            note.alignment = TMPro.TextAlignmentOptions.TopLeft;
+            GarageDays.At(note.rectTransform, 64, 604, 960, 64);
+            var status = GarageDays.Hand(form, "", 28, GarageDays.Red);
+            status.alignment = TMPro.TextAlignmentOptions.MidlineRight;
+            GarageDays.At(status.rectTransform, 600, 650, 440, 40);
+            var progress = GarageDays.InkProgress(form, out var fill);
+            GarageDays.At(progress, 64, 668, 520, 10);
+            UseStatusViews(status, progress, fill, note);
+
+            _startControl = GarageControl.StampButton(transform, "Start", "LET'S MAKE SOME NOISE");
+            GarageDays.At((UnityEngine.RectTransform) _startControl.transform, 60, 905, 660, 82);
+
+            // The Polaroid, taped to the wall.
+            var polaroid = GarageDays.Polaroid(transform, GarageDays.LoadSprite("polaroid_garage"), "Where it all started...");
+            GarageDays.At(polaroid, 1230, 196, 610, 720);
+            polaroid.localRotation = UnityEngine.Quaternion.Euler(0, 0, 3f);
+            var tape = GarageDays.Tape(polaroid, -4f);
+            tape.anchorMin = new UnityEngine.Vector2(0.5f, 1f);
+            tape.anchorMax = new UnityEngine.Vector2(0.5f, 1f);
+            tape.anchoredPosition = new UnityEngine.Vector2(0, 4);
+
+            _bandControl.OnConfirm = () => Guarded(() => EditName().Forget());
+            _difficultyControl.OnConfirm = () => Guarded(() => ChangeDifficulty(1));
+            _difficultyControl.OnLeft = () => Guarded(() => ChangeDifficulty(-1));
+            _difficultyControl.OnRight = () => Guarded(() => ChangeDifficulty(1));
+            _instrumentControl.OnConfirm = () => Guarded(() => ChangeInstrument(1));
+            _instrumentControl.OnLeft = () => Guarded(() => ChangeInstrument(-1));
+            _instrumentControl.OnRight = () => Guarded(() => ChangeInstrument(1));
+            _startControl.OnConfirm = () => Guarded(() =>
+            {
+                _startControl.Stamp();
+                Create().Forget();
+            });
+
+            AddNavigatable(_bandControl, "");
+            AddNavigatable(_difficultyControl, "");
+            AddNavigatable(_instrumentControl, "");
+            AddNavigatable(_startControl, "");
+        }
+
+        /// <summary>Runs an input action unless a scan, story or dialog is in progress (like AddRow does).</summary>
+        private void Guarded(Action action)
+        {
+            if (!Busy)
+            {
+                action();
+            }
+        }
+
+        protected override System.Collections.Generic.List<YARG.Menu.Navigation.NavigationScheme.Entry> BuildScheme()
+        {
+            var entries = base.BuildScheme();
+            entries.Add(new YARG.Menu.Navigation.NavigationScheme.Entry(YARG.Core.Input.MenuAction.Left,
+                "Menu.Common.Previous", () => SelectedControl()?.OnLeft?.Invoke()));
+            entries.Add(new YARG.Menu.Navigation.NavigationScheme.Entry(YARG.Core.Input.MenuAction.Right,
+                "Menu.Common.Next", () => SelectedControl()?.OnRight?.Invoke()));
+            return entries;
+        }
+
+        private GarageControl SelectedControl()
+        {
+            return Group.SelectedBehaviour as GarageControl;
+        }
+
         protected override void OnShown()
         {
-            Refresh(0);
+            Refresh();
+            SelectRow(DifficultyRow);
         }
 
         private static YargPlayer FirstHuman()
@@ -40,9 +160,9 @@ namespace YARG.Career.Menus
             return PlayerContainer.Players.FirstOrDefault(p => !p.Profile.IsBot);
         }
 
-        private void Refresh(int select)
+        /// <summary>Shows the current choices and each field's note, in place.</summary>
+        private void Refresh()
         {
-            ClearRows();
             SetStatus("");
             SetProgress(null);
 
@@ -51,18 +171,19 @@ namespace YARG.Career.Menus
                 ? $"Player: {player.Profile.Name}"
                 : "No player connected. Connect a profile in Profiles first.";
 
-            // Instrument and difficulty cycle on confirm (no list dialog, so a controller works everywhere).
-            // The band name has a default and sits below Start, so the first row isn't a text dialog.
             string band = CareerFlow.CleanBandName(_bandName);
-            AddRow($"Instrument: {CareerFlow.InstrumentName(_instrument)}", CycleInstrument,
-                "Guitar or bass. Press to change.\n\n" + playerLine);
-            AddRow($"Difficulty: {CareerFlow.DifficultyName(_difficulty)}", CycleDifficulty,
-                "Songs are picked from your library at this difficulty. Press to change.\n\n" + playerLine);
-            AddRow("Start career", () => Create().Forget(),
-                $"Slot {_slot}\n{band}\n{CareerFlow.InstrumentName(_instrument)} on {CareerFlow.DifficultyName(_difficulty)}\n\n" +
-                playerLine);
-            AddRow($"Band: {band}", () => EditName().Forget(), "Your band's name. Press to rename.\n\n" + playerLine);
-            SelectRow(select);
+            string instrument = CareerFlow.InstrumentName(_instrument);
+            string difficulty = CareerFlow.DifficultyName(_difficulty);
+
+            _bandText.text = band;
+            _selectDifficulty(Array.IndexOf(CareerFlow.OfferedDifficulties, _difficulty));
+            _instrumentText.text = instrument;
+
+            SetDetails(_bandControl, "Your band's name. Press to rename.  ·  " + playerLine);
+            SetDetails(_difficultyControl,
+                "Songs are picked from your library at this difficulty. Left/Right or press to change.  ·  " + playerLine);
+            SetDetails(_instrumentControl, "Guitar or bass. Left/Right or press to change.  ·  " + playerLine);
+            SetDetails(_startControl, $"Slot {_slot}  ·  {band}  ·  {instrument} on {difficulty}  ·  {playerLine}");
         }
 
         private async UniTaskVoid EditName()
@@ -84,23 +205,43 @@ namespace YARG.Career.Menus
             {
                 Busy = false;
             }
-            Refresh(BandRow);
+            Refresh();
+            SelectRow(BandRow);
+            _bandControl.Stamp();
         }
 
-        private const int InstrumentRow = 0;
-        private const int DifficultyRow = 1;
-        private const int BandRow = 3;
-
-        private void CycleInstrument()
+        private void ChangeInstrument(int delta)
         {
-            _instrument = CareerFlow.Step(CareerFlow.OfferedInstruments, _instrument, 1);
-            Refresh(InstrumentRow);
+            _instrument = CareerFlow.Step(CareerFlow.OfferedInstruments, _instrument, delta);
+            Refresh();
+            _instrumentControl.Stamp();
+            NudgePaper();
         }
 
-        private void CycleDifficulty()
+        private void ChangeDifficulty(int delta)
         {
-            _difficulty = CareerFlow.Step(CareerFlow.OfferedDifficulties, _difficulty, 1);
-            Refresh(DifficultyRow);
+            _difficulty = CareerFlow.Step(CareerFlow.OfferedDifficulties, _difficulty, delta);
+            Refresh();
+            _difficultyControl.Stamp();
+            NudgePaper();
+        }
+
+        /// <summary>The sheet shifts a little under the pen, then settles.</summary>
+        private void NudgePaper()
+        {
+            _frontSheet.DOKill();
+            _frontSheet.localRotation = UnityEngine.Quaternion.Euler(0, 0, FrontTilt);
+            _frontSheet.DOPunchRotation(new UnityEngine.Vector3(0, 0, 0.5f), 0.25f, 4, 0.5f).SetUpdate(true);
+        }
+
+        protected override void OnDisable()
+        {
+            if (_frontSheet != null)
+            {
+                _frontSheet.DOKill();
+                _frontSheet.localRotation = UnityEngine.Quaternion.Euler(0, 0, FrontTilt);
+            }
+            base.OnDisable();
         }
 
         private async UniTaskVoid Create()
