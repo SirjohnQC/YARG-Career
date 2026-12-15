@@ -29,8 +29,14 @@ namespace YARG.Career
         /// <summary>The attempt to narrate as a SongReaction beat, or null.</summary>
         public static AttemptRecord PendingReaction { get; set; }
 
-        /// <summary>The event from the last Record call.</summary>
-        public static ProgressEvent LastEvent { get; set; }
+        /// <summary>The outcome of the last Record call (progress and fame events).</summary>
+        public static AttemptOutcome LastOutcome { get; set; }
+
+        /// <summary>Band fame just before the last Record call, for the fame stamp.</summary>
+        public static int FameBefore { get; set; }
+
+        /// <summary>The song's best stars just before the last Record call, for the fame stamp.</summary>
+        public static float BestBefore { get; set; }
 
         public static void Begin(CareerSave save, int tier, TierSong song, bool encore)
         {
@@ -56,7 +62,9 @@ namespace YARG.Career
             ReturnSave = null;
             ReturnTierIndex = 0;
             PendingReaction = null;
-            LastEvent = ProgressEvent.None;
+            LastOutcome = default;
+            FameBefore = 0;
+            BestBefore = 0;
         }
     }
 }

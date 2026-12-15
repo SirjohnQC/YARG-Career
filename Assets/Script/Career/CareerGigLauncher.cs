@@ -76,7 +76,7 @@ namespace YARG.Career
             GlobalVariables.State.IsPractice = false;
 
             CareerSession.PendingReaction = null;
-            CareerSession.LastEvent = ProgressEvent.None;
+            CareerSession.LastOutcome = default;
             CareerSession.Begin(s, tierIndex, song, encore);
             YARG.Career.Menus.CareerLoadingStrip.Attach();
             GlobalVariables.Instance.LoadScene(SceneIndex.Gameplay);
@@ -146,7 +146,8 @@ namespace YARG.Career
         }
 
         /// <summary>Builds a pass/fail attempt for the active gig.</summary>
-        public static AttemptRecord BuildAttempt(bool passed, int stars, float accuracy, int maxCombo, float percentReached)
+        public static AttemptRecord BuildAttempt(bool passed, int stars, float exactStars, float accuracy, int maxCombo,
+            float percentReached)
         {
             return new AttemptRecord
             {
@@ -156,6 +157,7 @@ namespace YARG.Career
                 IsEncore = CareerSession.IsEncore,
                 Passed = passed,
                 Stars = stars,
+                ExactStars = exactStars,
                 Accuracy = accuracy,
                 MaxCombo = maxCombo,
                 PercentReached = percentReached,
@@ -170,7 +172,7 @@ namespace YARG.Career
             {
                 return;
             }
-            RecordAttempt(BuildAttempt(false, 0, 0f, 0, Mathf.Clamp01(percentReached)));
+            RecordAttempt(BuildAttempt(false, 0, 0f, 0f, 0, Mathf.Clamp01(percentReached)));
         }
 
         /// <summary>
@@ -186,14 +188,16 @@ namespace YARG.Career
             }
 
             CareerSession.PendingReaction = attempt;
+            CareerSession.FameBefore = Fame.BandFame(save);
+            CareerSession.BestBefore = Fame.BestStars(CareerSession.Song);
             try
             {
                 CareerRuntime.EnsureInitialized();
-                CareerSession.LastEvent = CareerRuntime.Service.Record(save, attempt).Progress;
+                CareerSession.LastOutcome = CareerRuntime.Service.Record(save, attempt);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                CareerSession.LastEvent = ProgressEvent.None;
+                CareerSession.LastOutcome = default;
                 YargLogger.LogException(e, "Career: failed to save attempt, continuing without it");
             }
         }

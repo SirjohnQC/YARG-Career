@@ -191,7 +191,7 @@ namespace YARG.Menu.ScoreScreen
                 var s = score.Stats;
                 float accuracy = s.TotalNotes > 0 ? (float) s.NotesHit / s.TotalNotes : 0f;
                 CareerGigLauncher.RecordAttempt(CareerGigLauncher.BuildAttempt(
-                    true, (int) s.Stars, accuracy, s.MaxCombo, 1f));
+                    true, (int) s.Stars, s.Stars, accuracy, s.MaxCombo, 1f)); // CAREER: exact stars feed fame
                 CareerSounds.PlayWin(CareerSession.TierIndex, (int) s.Stars); // CAREER: venue win sound
                 return;
             }

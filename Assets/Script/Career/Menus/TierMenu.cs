@@ -27,9 +27,15 @@ namespace YARG.Career.Menus
         // Set only when opened on the way back from a gig; consumed by the next open.
         private ReturnPlan _plan;
         private AttemptRecord _reaction;
+        // Fame and the played song's best stars before the gig just recorded, for the fame stamp.
+        private int _fameBefore;
+        private float _bestBefore;
 
-        public void SetContext(CareerSave save, int tierIndex, ReturnPlan plan, AttemptRecord reaction)
+        public void SetContext(CareerSave save, int tierIndex, ReturnPlan plan, AttemptRecord reaction,
+            int fameBefore = 0, float bestBefore = 0)
         {
+            _fameBefore = fameBefore;
+            _bestBefore = bestBefore;
             _save = save;
             _tier = save == null ? 0 : CareerFlow.ClampTier(save, tierIndex);
             _plan = plan;

@@ -123,9 +123,11 @@ namespace YARG.Career.Menus
             }
 
             var save = CareerSession.ReturnSave;
-            var plan = CareerFlow.PlanReturn(CareerSession.PendingReaction, CareerSession.LastEvent,
-                CareerSession.ReturnTierIndex);
+            var plan = CareerFlow.PlanReturn(CareerSession.PendingReaction, CareerSession.LastOutcome,
+                CareerSession.ReturnTierIndex, save != null && Fame.Applies(save));
             var reaction = CareerSession.PendingReaction;
+            int fameBefore = CareerSession.FameBefore;
+            float bestBefore = CareerSession.BestBefore;
 
             // Consumed once, whatever happens next, so a failure can't loop.
             CareerSession.ClearReturn();
@@ -139,7 +141,7 @@ namespace YARG.Career.Menus
             {
                 plan.TierIndex = CareerFlow.ClampTier(save, plan.TierIndex);
                 TierMap.SetSave(save, plan.TierIndex);
-                Tier.SetContext(save, plan.TierIndex, plan, reaction);
+                Tier.SetContext(save, plan.TierIndex, plan, reaction, fameBefore, bestBefore);
 
                 manager.PushMenu(MenuManager.Menu.CareerSlots, false);
                 manager.PushMenu(MenuManager.Menu.CareerTierMap, false);
