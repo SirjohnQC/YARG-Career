@@ -63,7 +63,7 @@ namespace YARG.Career.Menus
         private const float SeparatorHeight = 26f;
         // The label's right inset in a setlist row (GarageControl.SetlistRow), the fame column, and the rerolled mark.
         private const float LabelInset = 230f;
-        private const float FameWidth = 190f;
+        private const float FameWidth = 150f;
         private const float RerolledWidth = 96f;
         private const float StampSeconds = 4f;
 
@@ -284,20 +284,20 @@ namespace YARG.Career.Menus
             return (text, starsSlot);
         }
 
-        /// <summary>"4.21★ · 60 fame" at the row's right edge, with a red "← room to grow" under it when it applies.</summary>
+        /// <summary>A big red "60 FAME" in marker at the row's right edge (exact stars live on the sticky note), with a red "← room to grow" under it when it applies.</summary>
         private void AddFameColumn(Transform row, TierSong song)
         {
             float best = Fame.BestStars(song);
             bool grow = _roomToGrow.Contains(song);
-            var fame = GarageDays.Text("Fame", row, GarageDays.TypeFont, 22, GarageDays.DarkText);
-            fame.text = $"{best:0.00}★ · {Fame.SongFame(best)} fame";
+            var fame = GarageDays.Hand(row, $"{Fame.SongFame(best)} FAME", 30, GarageDays.Red);
             fame.alignment = TextAlignmentOptions.MidlineRight;
             fame.textWrappingMode = TextWrappingModes.NoWrap;
             var rect = fame.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(1, 0.5f);
             rect.pivot = new Vector2(1, 0.5f);
-            rect.sizeDelta = new Vector2(FameWidth - 8f, 28);
-            rect.anchoredPosition = new Vector2(-8, grow ? 11 : 0);
+            rect.sizeDelta = new Vector2(FameWidth - 8f, 36);
+            fame.overflowMode = TextOverflowModes.Overflow;
+            rect.anchoredPosition = new Vector2(-8, grow ? 10 : 0);
             if (!grow)
             {
                 return;
@@ -309,7 +309,8 @@ namespace YARG.Career.Menus
             noteRect.anchorMin = noteRect.anchorMax = new Vector2(1, 0.5f);
             noteRect.pivot = new Vector2(1, 0.5f);
             noteRect.sizeDelta = new Vector2(FameWidth - 8f, 24);
-            noteRect.anchoredPosition = new Vector2(-8, -15);
+            noteRect.anchoredPosition = new Vector2(-8, -18);
+            note.overflowMode = TextOverflowModes.Overflow;
         }
 
         /// <summary>Keeps the selected row inside the viewport.</summary>
@@ -384,7 +385,8 @@ namespace YARG.Career.Menus
             string details = $"{song.Artist}{year}\n{best}";
             if (song.Passed && Fame.Applies(_save))
             {
-                details += $"\nFame: {Fame.SongFame(Fame.BestStars(song))}";
+                float exact = Fame.BestStars(song);
+                details += $"\nBest exact: {exact:0.00} stars = {Fame.SongFame(exact)} fame";
             }
             if (song.Rerolled)
             {
