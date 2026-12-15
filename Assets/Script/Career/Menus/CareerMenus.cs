@@ -80,6 +80,16 @@ namespace YARG.Career.Menus
                 TierMap = CreateMenu<TierMapMenu>(menuManager, MenuManager.Menu.CareerTierMap, "Tour");
                 Tier = CreateMenu<TierMenu>(menuManager, MenuManager.Menu.CareerTier, "Gig");
 
+                // Without the page turn the menus still switch, just instantly.
+                try
+                {
+                    CareerPageTurn.Create(menuManager);
+                }
+                catch (Exception pageTurnError)
+                {
+                    YargLogger.LogException(pageTurnError, "Career: page turn unavailable");
+                }
+
                 AddMainMenuButton(mainMenu, quickplay);
                 Built = true;
             }
