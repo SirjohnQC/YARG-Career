@@ -213,6 +213,10 @@ namespace YARG.Career.Menus
             row.OnConfirm = confirm;
             if (song != null)
             {
+                row.ConfirmSound = CareerSound.SelectGig; // a playable song: Play
+            }
+            if (song != null)
+            {
                 _rowSongs[row] = song;
             }
             AddNavigatable(row, details);

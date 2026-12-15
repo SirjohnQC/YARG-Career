@@ -196,10 +196,35 @@ namespace YARG.Career.Menus
             return new List<NavigationScheme.Entry>
             {
                 NavigationScheme.Entry.NavigateSelect,
-                NavigationScheme.Entry.NavigateUp,
-                NavigationScheme.Entry.NavigateDown,
+                new NavigationScheme.Entry(MenuAction.Up, "Menu.Common.Up",
+                    context => Step(context.IsRepeat, false)),
+                new NavigationScheme.Entry(MenuAction.Down, "Menu.Common.Down",
+                    context => Step(context.IsRepeat, true)),
                 new NavigationScheme.Entry(MenuAction.Red, "Menu.Common.Back", Back),
             };
+        }
+
+        /// <summary>YARG's Up/Down, plus the career sound when the selection actually moves.</summary>
+        private static void Step(bool isRepeat, bool down)
+        {
+            var group = NavigationGroup.CurrentNavigationGroup;
+            if (group == null)
+            {
+                return;
+            }
+            var before = group.SelectedBehaviour;
+            if (down)
+            {
+                group.SelectNext(isRepeat);
+            }
+            else
+            {
+                group.SelectPrevious(isRepeat);
+            }
+            if (group.SelectedBehaviour != before)
+            {
+                CareerSounds.Play(down ? CareerSound.Down : CareerSound.Up);
+            }
         }
 
         protected virtual void Back()

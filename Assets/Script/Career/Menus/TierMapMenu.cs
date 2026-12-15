@@ -76,9 +76,9 @@ namespace YARG.Career.Menus
         {
             var entries = base.BuildScheme();
             entries.Add(new NavigationScheme.Entry(MenuAction.Left,
-                "Menu.Common.Previous", () => (Group.SelectedBehaviour as GarageControl)?.OnLeft?.Invoke()));
+                "Menu.Common.Previous", () => GarageControl.Step(Group.SelectedBehaviour as GarageControl, false)));
             entries.Add(new NavigationScheme.Entry(MenuAction.Right,
-                "Menu.Common.Next", () => (Group.SelectedBehaviour as GarageControl)?.OnRight?.Invoke()));
+                "Menu.Common.Next", () => GarageControl.Step(Group.SelectedBehaviour as GarageControl, true)));
             return entries;
         }
 

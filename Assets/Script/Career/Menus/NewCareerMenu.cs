@@ -138,9 +138,9 @@ namespace YARG.Career.Menus
         {
             var entries = base.BuildScheme();
             entries.Add(new YARG.Menu.Navigation.NavigationScheme.Entry(YARG.Core.Input.MenuAction.Left,
-                "Menu.Common.Previous", () => SelectedControl()?.OnLeft?.Invoke()));
+                "Menu.Common.Previous", () => GarageControl.Step(SelectedControl(), false)));
             entries.Add(new YARG.Menu.Navigation.NavigationScheme.Entry(YARG.Core.Input.MenuAction.Right,
-                "Menu.Common.Next", () => SelectedControl()?.OnRight?.Invoke()));
+                "Menu.Common.Next", () => GarageControl.Step(SelectedControl(), true)));
             return entries;
         }
 

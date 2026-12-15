@@ -22,6 +22,9 @@ namespace YARG.Career.Menus
         private const float StampSeconds = 0.15f;
 
         public Action OnConfirm;
+
+        /// <summary>The career sound played on confirm (setlist songs use SelectGig).</summary>
+        public CareerSound ConfirmSound = CareerSound.Select;
         public Action OnLeft;
         public Action OnRight;
 
@@ -45,6 +48,18 @@ namespace YARG.Career.Menus
 
         public bool IsSelector => OnLeft != null || OnRight != null;
 
+        /// <summary>The menu's Left/Right on a control: its handler, with the career sound when it has one.</summary>
+        public static void Step(GarageControl control, bool right)
+        {
+            var handler = control == null ? null : right ? control.OnRight : control.OnLeft;
+            if (handler == null)
+            {
+                return;
+            }
+            CareerSounds.Play(right ? CareerSound.Right : CareerSound.Left);
+            handler();
+        }
+
         protected override void Awake()
         {
             // The base Awake drives a serialized selected-visual, which code-built items don't have.
@@ -58,6 +73,10 @@ namespace YARG.Career.Menus
 
         public override void Confirm()
         {
+            if (OnConfirm != null)
+            {
+                CareerSounds.Play(ConfirmSound);
+            }
             OnConfirm?.Invoke();
         }
 

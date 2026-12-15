@@ -915,7 +915,15 @@ namespace YARG.Gameplay
                 _songRunner.Pause();
                 _mixer.FadeOut(SONG_END_DELAY);
                 await UniTask.Delay(TimeSpan.FromSeconds(SONG_END_DELAY));
-                GlobalAudioHandler.PlayVoxSample(VoxSample.FailSound);
+                // CAREER: a career gig fails with the band's own "ah man"; elsewhere YARG's sound
+                if (CareerSession.Active)
+                {
+                    CareerSounds.PlayFail(CareerSession.Song.SongHash);
+                }
+                else
+                {
+                    GlobalAudioHandler.PlayVoxSample(VoxSample.FailSound);
+                }
                 Pause();
             }
         }

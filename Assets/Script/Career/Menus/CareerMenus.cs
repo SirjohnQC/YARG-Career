@@ -46,6 +46,7 @@ namespace YARG.Career.Menus
         /// </summary>
         public static void Build(Transform menuManager)
         {
+            CareerSounds.Preload();
             Built = false;
             Slots = null;
             NewCareer = null;
