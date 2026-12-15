@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using Cysharp.Threading.Tasks;
+using YARG.Career; // CAREER:
 using UnityEngine;
 using YARG.Core;
 using YARG.Core.Audio;
@@ -241,7 +242,8 @@ namespace YARG.Gameplay
 
             _failMeter.Initialize(EngineManager, this);
 
-            if (SettingsManager.Settings.NoFail.Value == NoFailMode.NoMeter || IsPractice)
+            // CAREER: the fail meter always shows during a career gig
+            if ((SettingsManager.Settings.NoFail.Value == NoFailMode.NoMeter && !CareerSession.Active) || IsPractice)
             {
                 _failMeter.SetActive(false);
             }

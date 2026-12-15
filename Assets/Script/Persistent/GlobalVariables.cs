@@ -4,6 +4,7 @@ using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using YARG.Audio.BASS;
+using YARG.Career; // CAREER:
 using YARG.Core.Logging;
 using YARG.Core.Audio;
 using YARG.Helpers;
@@ -143,6 +144,7 @@ namespace YARG
         protected override void SingletonDestroy()
         {
             SettingsManager.SaveSettings();
+            CareerGigLauncher.RestoreProfile(); // CAREER: never persist the borrowed instrument/difficulty
             PlayerContainer.SaveProfiles();
             PlaylistContainer.SaveAll();
             CustomContentManager.SaveAll();
@@ -177,6 +179,12 @@ namespace YARG
 
         public void LoadScene(SceneIndex scene)
         {
+            // CAREER: every route back to the menu ends the gig (restores the profile, queues the career return)
+            if (scene == SceneIndex.Menu && CareerSession.Active)
+            {
+                CareerGigLauncher.FinishAndReturn();
+            }
+
             Navigator.Instance.DisableMenuInputs = true;
             // Unload the current scene and load in the new one, or just load in the new one
             if (CurrentScene != SceneIndex.Persistent)

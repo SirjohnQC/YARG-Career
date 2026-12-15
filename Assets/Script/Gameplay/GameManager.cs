@@ -22,6 +22,7 @@ using YARG.Localization;
 using YARG.Menu.Navigation;
 using YARG.Menu.Persistent;
 using YARG.Menu.ScoreScreen;
+using YARG.Career; // CAREER:
 using YARG.Playback;
 using YARG.Player;
 using YARG.Replays;
@@ -891,7 +892,8 @@ namespace YARG.Gameplay
 
         private async void OnSongFailed()
         {
-            if (SettingsManager.Settings.NoFail.Value != NoFailMode.Off || IsPractice)
+            // CAREER: no-fail is ignored during a career gig
+            if ((SettingsManager.Settings.NoFail.Value != NoFailMode.Off && !CareerSession.Active) || IsPractice)
             {
                 return;
             }
@@ -899,6 +901,9 @@ namespace YARG.Gameplay
             if (!PlayerHasFailed)
             {
                 PlayerHasFailed = true;
+
+                // CAREER: record the failed attempt (once per fail)
+                CareerGigLauncher.RecordFail(SongLength > 0 ? (float) (SongTime / SongLength) : 0f);
 
                 if (_players.Count > 1)
                 {
@@ -917,6 +922,12 @@ namespace YARG.Gameplay
 
         public void UnfailSong()
         {
+            // CAREER: a career gig can't be un-failed
+            if (CareerSession.Active)
+            {
+                return;
+            }
+
             YargLogger.LogFormatDebug("Unfailing song at SongTime {0}", SongTime);
             PlayerHasFailed = false;
             _mixer.FadeIn(DEFAULT_VOLUME, SONG_START_DELAY);

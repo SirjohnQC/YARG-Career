@@ -1,0 +1,217 @@
+using System;
+using System.IO;
+using TMPro;
+using UnityEngine;
+using YARG.Career.Model;
+using YARG.Career.Progression;
+using YARG.Core;
+using YARG.Core.Game;
+using YARG.Core.Logging;
+using YARG.Core.Song;
+using YARG.Player;
+using YARG.Song;
+
+namespace YARG.Career
+{
+    /// <summary>Launches a career gig and records its outcome. The profile is borrowed for the gig and restored after.</summary>
+    public static class CareerGigLauncher
+    {
+        private static YargProfile _profile;
+        private static Instrument _savedInstrument;
+        private static Difficulty _savedDifficulty;
+        private static Modifier _savedModifiers;
+
+        /// <summary>
+        /// Starts a gig. Returns false, changing nothing, if the career's profile has no player
+        /// or the song is not in the library.
+        /// </summary>
+        public static bool Play(CareerSave s, int tierIndex, TierSong song, bool encore)
+        {
+            YargPlayer player = null;
+            foreach (var p in PlayerContainer.Players)
+            {
+                if (p.Profile.Id == s.ProfileId)
+                {
+                    player = p;
+                    break;
+                }
+            }
+            if (player == null)
+            {
+                return false;
+            }
+
+            SongEntry entry = null;
+            foreach (var e in SongContainer.Songs)
+            {
+                if (e.Hash.ToString() == song.SongHash)
+                {
+                    entry = e;
+                    break;
+                }
+            }
+            if (entry == null)
+            {
+                return false;
+            }
+
+            // Borrow the profile. Only save the originals once, so a repeated Play can't overwrite them.
+            if (_profile == null)
+            {
+                _profile = player.Profile;
+                _savedInstrument = _profile.CurrentInstrument;
+                _savedDifficulty = _profile.CurrentDifficulty;
+                _savedModifiers = _profile.CurrentModifiers;
+            }
+
+            var profile = player.Profile;
+            profile.CurrentInstrument = s.Instrument;
+            profile.CurrentDifficulty = s.Difficulty;
+            profile.RemoveModifiers(profile.CurrentModifiers);
+
+            GlobalVariables.State = PersistentState.Default;
+            GlobalVariables.State.CurrentSong = entry;
+            GlobalVariables.State.SongSpeed = 1f;
+            GlobalVariables.State.IsPractice = false;
+
+            CareerSession.PendingReaction = null;
+            CareerSession.LastEvent = ProgressEvent.None;
+            CareerSession.Begin(s, tierIndex, song, encore);
+            GlobalVariables.Instance.LoadScene(SceneIndex.Gameplay);
+            return true;
+        }
+
+        /// <summary>Puts the profile's own instrument, difficulty and modifiers back. Safe to call repeatedly.</summary>
+        public static void RestoreProfile()
+        {
+            if (_profile == null)
+            {
+                return;
+            }
+
+            _profile.CurrentInstrument = _savedInstrument;
+            _profile.CurrentDifficulty = _savedDifficulty;
+            _profile.RemoveModifiers(_profile.CurrentModifiers);
+            if (_savedModifiers != Modifier.None)
+            {
+                _profile.AddSingleModifier(_savedModifiers);
+            }
+            _profile = null;
+        }
+
+        /// <summary>
+        /// Ends the gig: restores the profile and clears the in-gig session. Safe to call repeatedly.
+        /// The return fields on CareerSession stay set for the menu.
+        /// </summary>
+        public static void Finish()
+        {
+            RestoreProfile();
+            CareerSession.End();
+        }
+
+        /// <summary>Ends the gig and asks the menu to reopen the career.</summary>
+        public static void FinishAndReturn()
+        {
+            var save = CareerSession.Save;
+            if (save != null)
+            {
+                CareerSession.ReturnSave = save;
+                CareerSession.ReturnToCareer = true;
+            }
+            Finish();
+        }
+
+        /// <summary>Builds a pass/fail attempt for the active gig.</summary>
+        public static AttemptRecord BuildAttempt(bool passed, int stars, float accuracy, int maxCombo, float percentReached)
+        {
+            return new AttemptRecord
+            {
+                TierIndex = CareerSession.TierIndex,
+                SongHash = CareerSession.Song.SongHash,
+                Title = CareerSession.Song.Title,
+                IsEncore = CareerSession.IsEncore,
+                Passed = passed,
+                Stars = stars,
+                Accuracy = accuracy,
+                MaxCombo = maxCombo,
+                PercentReached = percentReached,
+                At = DateTime.UtcNow,
+            };
+        }
+
+        /// <summary>Records a failed attempt for the active gig. Called once per fail.</summary>
+        public static void RecordFail(float percentReached)
+        {
+            if (!CareerSession.Active)
+            {
+                return;
+            }
+            RecordAttempt(BuildAttempt(false, 0, 0f, 0, Mathf.Clamp01(percentReached)));
+        }
+
+        /// <summary>
+        /// Records the attempt against the active save and queues it for narration.
+        /// A save failure is logged and swallowed: the attempt is lost but the player is never stranded.
+        /// </summary>
+        public static void RecordAttempt(AttemptRecord attempt)
+        {
+            var save = CareerSession.Save;
+            if (save == null || attempt == null)
+            {
+                return;
+            }
+
+            CareerSession.PendingReaction = attempt;
+            try
+            {
+                CareerRuntime.EnsureInitialized();
+                CareerSession.LastEvent = CareerRuntime.Service.Record(save, attempt);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                CareerSession.LastEvent = ProgressEvent.None;
+                YargLogger.LogException(e, "Career: failed to save attempt, continuing without it");
+            }
+        }
+
+        /// <summary>
+        /// Hides pause-menu controls that would undermine a career gig (no-fail, practice) and
+        /// relabels the fail menu. Does nothing outside a career gig.
+        /// </summary>
+        public static void ApplyPauseRestrictions(GameObject menu)
+        {
+            if (!CareerSession.Active)
+            {
+                return;
+            }
+
+            foreach (var t in menu.GetComponentsInChildren<Transform>(true))
+            {
+                switch (t.name)
+                {
+                    case "Enable No Fail and Resume":
+                    case "Enable No Fail and Restart":
+                    case "Practice":
+                        t.gameObject.SetActive(false);
+                        break;
+                    case "Restart":
+                        Relabel(t, "Retry");
+                        break;
+                    case "Back to Library":
+                    case "Back To Library":
+                        Relabel(t, "Back to venue");
+                        break;
+                }
+            }
+        }
+
+        private static void Relabel(Transform t, string text)
+        {
+            var label = t.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (label != null)
+            {
+                label.text = text;
+            }
+        }
+    }
+}

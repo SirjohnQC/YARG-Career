@@ -5,6 +5,7 @@ using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
+using YARG.Career; // CAREER:
 using YARG.Core.Logging;
 using YARG.Menu.Navigation;
 using YARG.Player;
@@ -68,6 +69,7 @@ namespace YARG.Gameplay.HUD
             _quickSettingsContainer.gameObject.SetActive(true);
             _subSettingsObject.SetActive(false);
             // _noFailButton.SetActive(!SettingsManager.Settings.NoFailMode.Value);
+            _noFailButton.SetActive(!CareerSession.Active); // CAREER:
             _noFailText.text = SettingsManager.Settings.NoFail.Value != NoFailMode.Off ? "Disable No Fail" : "Enable No Fail";
             _venuePostProcessingText.text = SettingsManager.Settings.VenuePostProcessing.Value
                 ? "Disable Venue Post Processing"

@@ -7,6 +7,7 @@ using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using YARG.Career; // CAREER:
 using YARG.Core;
 using YARG.Core.Audio;
 using YARG.Core.Engine.Drums;
@@ -155,6 +156,9 @@ namespace YARG.Menu.ScoreScreen
             // Put the scores in!
             CreateScoreCards(scoreScreenStats);
 
+            // CAREER: record the pass (once) for the career player's card
+            RecordCareerPass(scoreScreenStats);
+
             SetNavigationScheme();
 
             _sourceIcon.sprite = SongSources.SourceToIcon(song.Source);
@@ -166,8 +170,37 @@ namespace YARG.Menu.ScoreScreen
             _restartingSong = false;
         }
 
+        // CAREER: records a passed gig from the career player's card. Recorded once per score screen.
+        private bool _careerRecorded;
+        private void RecordCareerPass(ScoreScreenStats stats)
+        {
+            if (!CareerSession.Active || _careerRecorded)
+            {
+                return;
+            }
+            _careerRecorded = true;
+
+            var save = CareerSession.Save;
+            foreach (var score in stats.PlayerScores)
+            {
+                if (score.Player.Profile.Id != save.ProfileId)
+                {
+                    continue;
+                }
+
+                var s = score.Stats;
+                float accuracy = s.TotalNotes > 0 ? (float) s.NotesHit / s.TotalNotes : 0f;
+                CareerGigLauncher.RecordAttempt(CareerGigLauncher.BuildAttempt(
+                    true, (int) s.Stars, accuracy, s.MaxCombo, 1f));
+                return;
+            }
+
+            YargLogger.LogWarning("Career: no score card for the career profile; attempt not recorded");
+        }
+
         private void OnDisable()
         {
+            CareerGigLauncher.Finish(); // CAREER: safety net; idempotent
             MusicLibraryMenu.CurrentlyPlaying = GlobalVariables.State.CurrentSong;
             if (!GlobalVariables.State.PlayingAShow && !_restartingSong)
             {
@@ -576,8 +609,13 @@ namespace YARG.Menu.ScoreScreen
             List<NavigationScheme.Entry> buttons = new()
             {
                 _continueButtonEntry,
-                _restartButtonEntry
             };
+
+            // CAREER: a recorded pass can't be replayed from here
+            if (!CareerSession.Active)
+            {
+                buttons.Add(_restartButtonEntry);
+            }
 
             var song = GlobalVariables.State.CurrentSong;
             var isFavorited = PlaylistContainer.FavoritesPlaylist.ContainsSong(song);

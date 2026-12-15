@@ -6,6 +6,7 @@ using System.Threading;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using YARG.Career; // CAREER:
 using YARG.Helpers.Extensions;
 using YARG.Song;
 
@@ -97,6 +98,9 @@ namespace YARG.Gameplay.HUD
             {
                 currentMenu.gameObject.SetActive(false);
             }
+
+            // CAREER: hide no-fail/practice controls and relabel the fail menu
+            CareerGigLauncher.ApplyPauseRestrictions(newMenu.gameObject);
 
             // Show the new one
             newMenu.gameObject.SetActive(true);

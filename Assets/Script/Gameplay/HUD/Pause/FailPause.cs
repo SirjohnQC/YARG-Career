@@ -1,5 +1,6 @@
 ﻿using Cysharp.Threading.Tasks;
 using UnityEngine;
+using YARG.Career; // CAREER:
 using YARG.Menu.Navigation;
 using YARG.Settings;
 
@@ -27,6 +28,12 @@ namespace YARG.Gameplay.HUD
         }
         public void EnableNoFail(bool resume)
         {
+            // CAREER: no-fail is not available during a career gig
+            if (CareerSession.Active)
+            {
+                return;
+            }
+
             // It feels a bit icky reaching down into the settings like this
             SettingsManager.Settings.NoFail.SetValueWithoutNotify(NoFailMode.On);
             if (resume)
