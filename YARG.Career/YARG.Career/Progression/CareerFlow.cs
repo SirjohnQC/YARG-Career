@@ -82,6 +82,8 @@ namespace YARG.Career.Progression
             return difficulty.ToString();
         }
 
+        public static string NotEnoughPicksMessage(int picked) => $"Pick at least {MinSongs} songs. You have {picked}.";
+
         public static string NotEnoughSongsMessage(Instrument instrument, CoreDifficulty difficulty)
         {
             return $"Add at least {MinSongs} songs charted for {InstrumentName(instrument)} on {DifficultyName(difficulty)}";

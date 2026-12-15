@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using YARG.Career.Model;
+using YARG.Career.Persistence;
 using YARG.Career.Progression;
+using YARG.Career.Setlist;
 using YARG.Core;
 using YARG.Core.Game;
 using YARG.Core.Logging;
@@ -29,21 +32,35 @@ namespace YARG.Career.Menus
         {
             _slot = slot;
             _bandName = null;
+            // Every new career starts on the whole library; picking songs is opt-in.
+            _pickOwn = false;
+            _returnToSongs = false;
         }
+
+        // Songs: the whole library, or only the songs ticked in the song picker.
+        private bool _pickOwn;
+        private List<string> _picks;
+        private PickerList _lastList;
+        private Instrument _lastInstrument;
+        private Difficulty _lastDifficulty;
+        private bool _returnToSongs;
 
         // Navigation order = visual order, top to bottom.
         private const int BandRow = 0;
         private const int DifficultyRow = 1;
         private const int InstrumentRow = 2;
+        private const int SongsRow = 3;
 
         private const float FrontTilt = -1f;
 
         private GarageControl _bandControl;
         private GarageControl _difficultyControl;
         private GarageControl _instrumentControl;
+        private GarageControl _songsControl;
         private GarageControl _startControl;
         private TMPro.TextMeshProUGUI _bandText;
         private TMPro.TextMeshProUGUI _instrumentText;
+        private TMPro.TextMeshProUGUI _songsText;
         private Action<int> _selectDifficulty;
         private UnityEngine.RectTransform _frontSheet;
 
@@ -80,7 +97,15 @@ namespace YARG.Career.Menus
 
             GarageDays.At(GarageDays.SectionLabel(form, "INSTRUMENT").rectTransform, 64, 474, 600, 34);
             _instrumentControl = GarageControl.ArrowSelector(form, "Instrument", out _instrumentText);
-            GarageDays.At((UnityEngine.RectTransform) _instrumentControl.transform, 60, 512, 560, 76);
+            GarageDays.At((UnityEngine.RectTransform) _instrumentControl.transform, 60, 512, 460, 76);
+
+            GarageDays.At(GarageDays.SectionLabel(form, "SONGS").rectTransform, 564, 474, 400, 34);
+            _songsControl = GarageControl.ArrowSelector(form, "Songs", out _songsText);
+            GarageDays.At((UnityEngine.RectTransform) _songsControl.transform, 560, 512, 480, 76);
+            _songsText.enableAutoSizing = true;
+            _songsText.fontSizeMin = 18;
+            _songsText.fontSizeMax = 38;
+            _songsText.characterSpacing = 2;
 
             // Rehearsal note (details), status and the inked progress bar at the bottom of the sheet.
             var note = GarageDays.Hand(form, "", 26, GarageDays.Brown);
@@ -113,6 +138,9 @@ namespace YARG.Career.Menus
             _instrumentControl.OnConfirm = () => Guarded(() => ChangeInstrument(1));
             _instrumentControl.OnLeft = () => Guarded(() => ChangeInstrument(-1));
             _instrumentControl.OnRight = () => Guarded(() => ChangeInstrument(1));
+            _songsControl.OnConfirm = () => Guarded(PressSongs);
+            _songsControl.OnLeft = () => Guarded(FlipSongs);
+            _songsControl.OnRight = () => Guarded(FlipSongs);
             _startControl.OnConfirm = () => Guarded(() =>
             {
                 _startControl.Stamp();
@@ -122,6 +150,7 @@ namespace YARG.Career.Menus
             AddNavigatable(_bandControl, "");
             AddNavigatable(_difficultyControl, "");
             AddNavigatable(_instrumentControl, "");
+            AddNavigatable(_songsControl, "");
             AddNavigatable(_startControl, "");
         }
 
@@ -152,7 +181,8 @@ namespace YARG.Career.Menus
         protected override void OnShown()
         {
             Refresh();
-            SelectRow(DifficultyRow);
+            SelectRow(_returnToSongs ? SongsRow : DifficultyRow);
+            _returnToSongs = false;
         }
 
         private static YargPlayer FirstHuman()
@@ -178,11 +208,15 @@ namespace YARG.Career.Menus
             _bandText.text = band;
             _selectDifficulty(Array.IndexOf(CareerFlow.OfferedDifficulties, _difficulty));
             _instrumentText.text = instrument;
+            _songsText.text = SongsText();
+            _songsControl.OpensPage = _pickOwn;
 
             SetDetails(_bandControl, "Your band's name. Press to rename.  ·  " + playerLine);
             SetDetails(_difficultyControl,
                 "Songs are picked from your library at this difficulty. Left/Right or press to change.  ·  " + playerLine);
             SetDetails(_instrumentControl, "Guitar or bass. Left/Right or press to change.  ·  " + playerLine);
+            SetDetails(_songsControl,
+                "Build the tour from your whole library, or only from songs you pick. Left/Right to switch, press to pick.");
             SetDetails(_startControl, $"Slot {_slot}  ·  {band}  ·  {instrument} on {difficulty}  ·  {playerLine}");
         }
 
@@ -226,6 +260,107 @@ namespace YARG.Career.Menus
             NudgePaper();
         }
 
+        private string SongsText()
+        {
+            if (!_pickOwn)
+            {
+                return "WHOLE LIBRARY";
+            }
+            int n = _lastList != null && _lastInstrument == _instrument && _lastDifficulty == _difficulty
+                ? _lastList.PickedEligibleCount
+                : Picks().Count;
+            return $"PICK MY OWN · {n} picked";
+        }
+
+        /// <summary>The last picks, read from the picks file the first time picking is used.</summary>
+        private List<string> Picks()
+        {
+            return _picks ??= PicksStore.Load(CareerRuntime.CareerDir);
+        }
+
+        private void FlipSongs()
+        {
+            _pickOwn = !_pickOwn;
+            Refresh();
+            _songsControl.Stamp();
+            NudgePaper();
+        }
+
+        /// <summary>Green on SONGS: switch to picking, or (already picking) open the song picker.</summary>
+        private void PressSongs()
+        {
+            if (!_pickOwn)
+            {
+                _pickOwn = true;
+                Refresh();
+                _songsControl.Stamp();
+                NudgePaper();
+                return;
+            }
+            OpenPicker().Forget();
+        }
+
+        private async UniTaskVoid OpenPicker()
+        {
+            var eligible = await ScoreLibrary();
+            if (eligible == null)
+            {
+                return;
+            }
+
+            var instrument = _instrument;
+            var difficulty = _difficulty;
+            CareerMenus.SongPicker.SetContext(eligible, Picks(), list =>
+            {
+                _lastList = list;
+                _lastInstrument = instrument;
+                _lastDifficulty = difficulty;
+                _picks = list.AllPicked.ToList();
+                _returnToSongs = true;
+            });
+            TurnForward(() => Manager.PushMenu(MenuManager.Menu.CareerSongPicker));
+        }
+
+        /// <summary>
+        /// Scores the library for the current instrument and difficulty, with the progress bar. Null when
+        /// cancelled (Back, or the menu closed) or when it failed (after telling the player).
+        /// </summary>
+        private async UniTask<IReadOnlyList<ScoredSong>> ScoreLibrary()
+        {
+            var ct = Lifetime;
+            Busy = true;
+            BackCancelsBusy = true;
+            SetStatus("Scoring your library…");
+            SetProgress(0f);
+
+            IReadOnlyList<ScoredSong> eligible;
+            try
+            {
+                eligible = await CareerRuntime.Service.ScoreLibraryAsync(_instrument, _difficulty, ProgressSink(), ct);
+                await UniTask.SwitchToMainThread();
+                ct.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+            catch (Exception e)
+            {
+                await UniTask.SwitchToMainThread();
+                if (ct.IsCancellationRequested)
+                {
+                    return null;
+                }
+                YargLogger.LogException(e, "Career: failed to score the library");
+                Done();
+                await Message("Couldn't read your songs", "Something went wrong: " + e.Message);
+                return null;
+            }
+
+            Done();
+            return eligible;
+        }
+
         /// <summary>The sheet shifts a little under the pen, then settles.</summary>
         private void NudgePaper()
         {
@@ -263,6 +398,23 @@ namespace YARG.Career.Menus
                 return;
             }
 
+            List<string> pool = null;
+            if (_pickOwn)
+            {
+                var eligible = await ScoreLibrary();
+                if (eligible == null)
+                {
+                    return;
+                }
+                var picked = new PickerList(eligible, Picks());
+                if (picked.PickedEligibleCount < PickerList.MinPicks)
+                {
+                    await Message("Not enough songs", CareerFlow.NotEnoughPicksMessage(picked.PickedEligibleCount));
+                    return;
+                }
+                pool = Picks();
+            }
+
             Busy = true;
             BackCancelsBusy = true;
             SetStatus("Scoring your library…");
@@ -274,7 +426,7 @@ namespace YARG.Career.Menus
             try
             {
                 (result, save) = await CareerRuntime.Service.CreateAsync(_slot, profile.Id, band, _instrument,
-                    _difficulty, Environment.TickCount, ProgressSink(), ct);
+                    _difficulty, Environment.TickCount, ProgressSink(), ct, pool);
                 await UniTask.SwitchToMainThread();
                 ct.ThrowIfCancellationRequested();
             }

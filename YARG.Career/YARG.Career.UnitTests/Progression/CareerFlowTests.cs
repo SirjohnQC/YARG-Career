@@ -19,6 +19,12 @@ namespace YARG.Career.UnitTests.Progression
         }
 
         [Test]
+        public void NotEnoughPicksMessage_Text()
+        {
+            Assert.That(CareerFlow.NotEnoughPicksMessage(12), Is.EqualTo("Pick at least 15 songs. You have 12."));
+        }
+
+        [Test]
         public void OfferedDifficulties_AreEasyToExpertOnly()
         {
             Assert.That(CareerFlow.OfferedDifficulties,
