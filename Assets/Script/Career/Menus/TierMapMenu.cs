@@ -7,6 +7,7 @@ using TMPro;
 using UnityEngine;
 using YARG.Career.Model;
 using YARG.Career.Progression;
+using YARG.Career.Story;
 using YARG.Core.Input;
 using YARG.Menu;
 using YARG.Menu.Navigation;
@@ -31,6 +32,16 @@ namespace YARG.Career.Menus
         private RouteLine _route;
         private RectTransform _photoSlot;
         private readonly List<GarageControl> _pins = new();
+
+        // Fame (Medium and up): the meter under the map and the manager's note while a venue waits on fame.
+        private RectTransform _meter;
+        private RectTransform _meterFill;
+        private RectTransform _meterMark;
+        private TextMeshProUGUI _meterText;
+        private RectTransform _managerNote;
+        private TextMeshProUGUI _managerText;
+        // The venue waiting on fame (its previous encore is passed), or -1.
+        private int _waiting = -1;
 
         /// <summary>Sets the career to show; <paramref name="selected"/> is the tier to select (-1: current).</summary>
         public void SetSave(CareerSave save, int selected = -1)
@@ -66,7 +77,12 @@ namespace YARG.Career.Menus
 
             var status = GarageDays.Hand(transform, "", 32, GarageDays.Paper);
             status.alignment = TextAlignmentOptions.MidlineLeft;
-            GarageDays.At(status.rectTransform, 70, 940, 900, 40);
+            GarageDays.At(status.rectTransform, 70, 932, 820, 40);
+            BuildMeter();
+
+            _managerNote = GarageDays.StickyNote(transform, 3f, out _managerText);
+            GarageDays.At(_managerNote, 930, 880, 360, 175);
+            _managerNote.gameObject.SetActive(false);
             UseStatusViews(status, null, null, noteText);
 
             Group.SelectionChanged += (selected, _) => ShowVenue(selected);
@@ -91,12 +107,23 @@ namespace YARG.Career.Menus
                 return;
             }
 
-            SetStatus($"{_save.BandName}  ·  {CareerProgress.TotalStars(_save)} stars");
+            bool fame = Fame.Applies(_save);
+            _waiting = fame ? Fame.WaitingTier(_save) : -1;
+            SetStatus(fame
+                ? $"{_save.BandName}  ·  {Fame.BandFame(_save)} fame"
+                : $"{_save.BandName}  ·  {CareerProgress.TotalStars(_save)} stars");
+            ShowMeter(fame);
+            ShowManagerNote();
             int count = _save.Tiers.Count;
             int current = Mathf.Clamp(_save.CurrentTierIndex, 0, Mathf.Max(0, count - 1));
 
             _route = RouteLine.Create(_routeArea);
             DrawRoad(count, current);
+            if (_waiting > 0)
+            {
+                // The road to the venue fame hasn't reached yet stays red and dashed.
+                _route.MarkClosed(ReachOf(_waiting - 1, count), ReachOf(_waiting, count));
+            }
 
             var points = TourRoute.Points(count);
             // Pins at 80% fit eight venues apart on the road; longer tours get smaller still.
@@ -136,7 +163,18 @@ namespace YARG.Career.Menus
                 pin.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
                 var stamp = GarageDays.Stamp(badge, "LOCKED", -8f);
                 GarageDays.Stretch((RectTransform) stamp.transform.parent, 18, 2, 18, 2);
-                pin.OnConfirm = () => Guarded(() => Locked().Forget());
+                pin.OnConfirm = () => Guarded(() => Locked(index).Forget());
+                if (index == _waiting)
+                {
+                    // A red ✕ on the holder, so the locked pin's fade doesn't dim it.
+                    var cross = GarageDays.Hand(parent, "X", 72, GarageDays.Red);
+                    cross.alignment = TextAlignmentOptions.Center;
+                    var crossRect = cross.rectTransform;
+                    crossRect.anchorMin = crossRect.anchorMax = new Vector2(1, 1);
+                    crossRect.sizeDelta = new Vector2(80, 80);
+                    crossRect.anchoredPosition = new Vector2(-24, -28);
+                    crossRect.localRotation = Quaternion.Euler(0, 0, 8f);
+                }
             }
             else
             {
@@ -162,7 +200,9 @@ namespace YARG.Career.Menus
             var tier = _save.Tiers[index];
             if (!tier.Unlocked)
             {
-                return "Locked.\nPass the previous venue's encore to get booked here.";
+                return index == _waiting
+                    ? $"Locked: need {FameNeeded()} more fame.\nReplay songs for better stars to get booked here."
+                    : "Locked.\nPass the previous venue's encore to get booked here.";
             }
             int passed = tier.Songs.Count(s => s.Passed) + (tier.Encore != null && tier.Encore.Passed ? 1 : 0);
             int total = tier.Songs.Count + (tier.Encore != null ? 1 : 0);
@@ -268,12 +308,105 @@ namespace YARG.Career.Menus
             TurnForward(() => Manager.PushMenu(MenuManager.Menu.CareerTier));
         }
 
-        private async UniTaskVoid Locked()
+        private int FameNeeded()
+        {
+            return _waiting < 0 ? 0 : Math.Max(0, Fame.Required(_save, _waiting) - Fame.BandFame(_save));
+        }
+
+        /// <summary>"FAME", an ink track with a red fill and a mark at the next venue's requirement, and the numbers.</summary>
+        private void BuildMeter()
+        {
+            _meter = CareerMenus.NewRect("FameMeter", transform);
+            GarageDays.At(_meter, 70, 978, 820, 74);
+            var label = GarageDays.Hand(_meter, "FAME", 30, GarageDays.Paper);
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            GarageDays.At(label.rectTransform, 0, 0, 110, 40);
+
+            var track = CareerMenus.NewImage("Track", _meter, GarageDays.Input);
+            track.raycastTarget = false;
+            GarageDays.At(track.rectTransform, 120, 13, 640, 14);
+            var fill = CareerMenus.NewImage("Fill", track.rectTransform, GarageDays.Red);
+            fill.raycastTarget = false;
+            _meterFill = fill.rectTransform;
+            _meterFill.anchorMin = Vector2.zero;
+            _meterFill.anchorMax = new Vector2(0, 1);
+            _meterFill.offsetMin = _meterFill.offsetMax = Vector2.zero;
+            var mark = CareerMenus.NewImage("Mark", track.rectTransform, GarageDays.Ink);
+            mark.raycastTarget = false;
+            _meterMark = mark.rectTransform;
+            _meterMark.anchorMin = _meterMark.anchorMax = new Vector2(0, 0.5f);
+            _meterMark.sizeDelta = new Vector2(5, 28);
+
+            _meterText = GarageDays.Text("Numbers", _meter, GarageDays.TypeFont, 22, GarageDays.Paper);
+            _meterText.alignment = TextAlignmentOptions.MidlineLeft;
+            _meterText.textWrappingMode = TextWrappingModes.NoWrap;
+            GarageDays.At(_meterText.rectTransform, 120, 36, 700, 34);
+            _meter.gameObject.SetActive(false);
+        }
+
+        private void ShowMeter(bool show)
+        {
+            if (_meter == null)
+            {
+                return;
+            }
+            _meter.gameObject.SetActive(show);
+            if (!show)
+            {
+                return;
+            }
+
+            int fame = Fame.BandFame(_save);
+            int goal = Fame.NextGoalTier(_save);
+            if (goal < 0)
+            {
+                _meterFill.anchorMax = new Vector2(1, 1);
+                _meterMark.gameObject.SetActive(false);
+                _meterText.text = $"{fame} fame";
+                return;
+            }
+
+            // The track runs past the requirement so its mark reads as a line to cross, not the end of the bar.
+            int required = Fame.Required(_save, goal);
+            float max = Mathf.Max(required * 1.25f, fame, 1f);
+            _meterFill.anchorMax = new Vector2(Mathf.Clamp01(fame / max), 1);
+            _meterMark.gameObject.SetActive(true);
+            float at = Mathf.Clamp01(required / max);
+            _meterMark.anchorMin = _meterMark.anchorMax = new Vector2(at, 0.5f);
+            _meterMark.anchoredPosition = Vector2.zero;
+            string venue = _save.Tiers[goal].Name;
+            _meterText.text = fame >= required
+                ? $"{fame} / {required}  ·  enough for {venue}"
+                : $"{fame} / {required}  ·  <color=#{ColorUtility.ToHtmlStringRGB(GarageDays.Red)}>need {required - fame} more for {venue}</color>";
+        }
+
+        /// <summary>While a venue waits on fame, the manager's last word on it, taped by the meter.</summary>
+        private void ShowManagerNote()
+        {
+            if (_managerNote == null)
+            {
+                return;
+            }
+            var beat = _waiting < 0
+                ? null
+                : _save.Story.Beats.LastOrDefault(b => b != null && b.Kind == StoryBeatKind.ManagerWall && b.TierIndex == _waiting);
+            _managerNote.gameObject.SetActive(beat != null && !string.IsNullOrWhiteSpace(beat.Text));
+            if (beat != null)
+            {
+                _managerText.text = $"\"{beat.Text.Trim()}\"\n<size=70%>— Your manager</size>";
+            }
+        }
+
+        private async UniTaskVoid Locked(int index)
         {
             Busy = true;
             try
             {
-                await CareerDialogs.MessageAsync("Locked", "Pass the previous venue's encore to get booked here.", Lifetime);
+                string text = index == _waiting
+                    ? $"{StoryPromptBuilder.Capitalize(StoryPromptBuilder.ManagerName(_save))} says {_save.Tiers[index].Name} " +
+                      $"isn't ready for you yet. Need {FameNeeded()} more fame."
+                    : "Pass the previous venue's encore to get booked here.";
+                await CareerDialogs.MessageAsync("Locked", text, Lifetime);
             }
             catch (OperationCanceledException)
             {

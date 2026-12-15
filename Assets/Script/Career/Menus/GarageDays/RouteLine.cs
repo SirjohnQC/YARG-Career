@@ -95,6 +95,19 @@ namespace YARG.Career.Menus
             return line;
         }
 
+        /// <summary>Inks the pencil dashes between <paramref name="from"/> and <paramref name="to"/> red: a road closed for now.</summary>
+        public void MarkClosed(float from, float to)
+        {
+            var ink = new Color(GarageDays.Red.r, GarageDays.Red.g, GarageDays.Red.b, 0.9f);
+            foreach (var (image, t) in _dashes)
+            {
+                if (t > from && t < to)
+                {
+                    image.color = ink;
+                }
+            }
+        }
+
         /// <summary>Animates the solid line out to <paramref name="reach"/>.</summary>
         public Tween DrawTo(float reach, float seconds)
         {
