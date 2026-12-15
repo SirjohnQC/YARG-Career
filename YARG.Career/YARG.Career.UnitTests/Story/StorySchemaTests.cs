@@ -56,5 +56,13 @@ namespace YARG.Career.UnitTests.Story
             AssertCastItem(s["properties"]!["newCast"]);
             Assert.That(s["properties"]!["band"], Is.Null);
         }
+
+        [Test]
+        public void ManagerMoments_UseTierIntroSchema()
+        {
+            string intro = StorySchema.For(StoryBeatKind.TierIntro).ToString();
+            Assert.That(StorySchema.For(StoryBeatKind.ManagerWall).ToString(), Is.EqualTo(intro));
+            Assert.That(StorySchema.For(StoryBeatKind.ManagerCallback).ToString(), Is.EqualTo(intro));
+        }
     }
 }

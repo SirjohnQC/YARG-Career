@@ -74,6 +74,20 @@ namespace YARG.Career.Story
                 case StoryBeatKind.EncoreIntro:
                     result.Text = $"The crowd at {venue} will not let {band} leave. They chant for one more, and {song} is the one.";
                     break;
+                case StoryBeatKind.ManagerWall:
+                {
+                    string next = Or(tier?.Name, "The next venue");
+                    result.Text = StoryPromptBuilder.Capitalize(StoryPromptBuilder.ManagerName(save)) +
+                        $" hangs up and shakes their head. \"{next} says you're not ready. Go back and tighten up those sets.\"";
+                    break;
+                }
+                case StoryBeatKind.ManagerCallback:
+                {
+                    string next = Or(tier?.Name, "The next venue");
+                    result.Text = StoryPromptBuilder.Capitalize(StoryPromptBuilder.ManagerName(save)) +
+                        $" bursts in waving the phone. \"{next} called back. You're booked!\"";
+                    break;
+                }
                 case StoryBeatKind.TierOutro:
                     result.Text = $"{band} wraps up at {venue} with ringing ears and a bigger name. The next stage is waiting.";
                     break;

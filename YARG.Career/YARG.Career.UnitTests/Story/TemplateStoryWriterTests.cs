@@ -87,5 +87,49 @@ namespace YARG.Career.UnitTests.Story
             var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = save });
             Assert.That(user, Does.Not.Contain("not yet formed"));
         }
+
+        private static CareerSave FameSave(YARG.Core.Difficulty difficulty, float stars, string managerName = null)
+        {
+            var save = new CareerSave { BandName = "Rusty Nails", Difficulty = difficulty };
+            for (int t = 0; t < 2; t++)
+            {
+                var tier = new CareerTier { Name = t == 0 ? "The Garage" : "Venue B", Theme = "x", Unlocked = t == 0 };
+                for (int i = 0; i < 4; i++)
+                {
+                    tier.Songs.Add(new TierSong { SongHash = $"t{t}s{i}", Title = "Song" + i, Artist = "A" });
+                }
+                tier.Encore = new TierSong { SongHash = $"t{t}e", Title = "Enc", Artist = "A" };
+                save.Tiers.Add(tier);
+            }
+            foreach (var s in save.Tiers[0].Songs.Concat(new[] { save.Tiers[0].Encore }))
+            {
+                s.Passed = true;
+                s.BestStars = (int) stars;
+                s.BestExactStars = stars;
+            }
+            if (managerName != null)
+            {
+                save.Story.Cast.Add(new CastMember { Name = managerName, Role = "Band Manager", Description = "d" });
+            }
+            return save;
+        }
+
+        [Test]
+        public async Task Template_ManagerWall_ExactText()
+        {
+            var save = FameSave(YARG.Core.Difficulty.Medium, 2f, "Sal Moreno");
+            var r = await new TemplateStoryWriter().WriteAsync(
+                new StoryRequest { Kind = StoryBeatKind.ManagerWall, Save = save, TierIndex = 1 }, CancellationToken.None);
+            Assert.That(r.Text, Is.EqualTo("Sal Moreno hangs up and shakes their head. \"Venue B says you're not ready. Go back and tighten up those sets.\""));
+        }
+
+        [Test]
+        public async Task Template_ManagerCallback_ExactText_NoManagerFallsBack()
+        {
+            var save = FameSave(YARG.Core.Difficulty.Medium, 5f);
+            var r = await new TemplateStoryWriter().WriteAsync(
+                new StoryRequest { Kind = StoryBeatKind.ManagerCallback, Save = save, TierIndex = 1 }, CancellationToken.None);
+            Assert.That(r.Text, Is.EqualTo("Your manager bursts in waving the phone. \"Venue B called back. You're booked!\""));
+        }
     }
 }

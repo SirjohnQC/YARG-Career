@@ -9,6 +9,11 @@ namespace YARG.Career.Model
         SongReaction,
         EncoreIntro,
         TierOutro,
+        // Appended so saved ints keep their meaning.
+        /// <summary>The manager says the next venue won't book the band yet (short on fame).</summary>
+        ManagerWall,
+        /// <summary>The manager says the waiting venue called back: the band is booked.</summary>
+        ManagerCallback,
     }
 
     public class BandSheet

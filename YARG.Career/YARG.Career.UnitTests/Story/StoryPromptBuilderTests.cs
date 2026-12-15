@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using YARG.Career.Model;
+using System.Linq;
 using YARG.Career.Story;
 
 namespace YARG.Career.UnitTests.Story
@@ -82,6 +83,70 @@ namespace YARG.Career.UnitTests.Story
             {
                 System.Globalization.CultureInfo.CurrentCulture = old;
             }
+        }
+
+        private static CareerSave FameSave(YARG.Core.Difficulty difficulty, float stars, string managerName = null)
+        {
+            var save = new CareerSave { BandName = "Rusty Nails", Difficulty = difficulty };
+            for (int t = 0; t < 2; t++)
+            {
+                var tier = new CareerTier { Name = t == 0 ? "The Garage" : "Venue B", Theme = "x", Unlocked = t == 0 };
+                for (int i = 0; i < 4; i++)
+                {
+                    tier.Songs.Add(new TierSong { SongHash = $"t{t}s{i}", Title = "Song" + i, Artist = "A" });
+                }
+                tier.Encore = new TierSong { SongHash = $"t{t}e", Title = "Enc", Artist = "A" };
+                save.Tiers.Add(tier);
+            }
+            foreach (var s in save.Tiers[0].Songs.Concat(new[] { save.Tiers[0].Encore }))
+            {
+                s.Passed = true;
+                s.BestStars = (int) stars;
+                s.BestExactStars = stars;
+            }
+            if (managerName != null)
+            {
+                save.Story.Cast.Add(new CastMember { Name = managerName, Role = "Band Manager", Description = "d" });
+            }
+            return save;
+        }
+
+        [Test]
+        public void Prompt_HasReputation_OnMediumWithPasses()
+        {
+            var save = FameSave(YARG.Core.Difficulty.Medium, 3.5f);
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = save, TierIndex = 0 });
+            Assert.That(user, Does.Contain("Reputation: solid"));
+        }
+
+        [Test]
+        public void Prompt_NoReputation_OnEasy()
+        {
+            var save = FameSave(YARG.Core.Difficulty.Easy, 3.5f);
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = save, TierIndex = 0 });
+            Assert.That(user, Does.Not.Contain("Reputation:"));
+        }
+
+        [Test]
+        public void ManagerWall_NamesVenueManagerAndFameGap()
+        {
+            var save = FameSave(YARG.Core.Difficulty.Medium, 2f, "Sal Moreno");
+            int gap = YARG.Career.Progression.Fame.Required(save, 1) - YARG.Career.Progression.Fame.BandFame(save);
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.ManagerWall, Save = save, TierIndex = 1 });
+            Assert.That(gap, Is.GreaterThan(0));
+            Assert.That(user, Does.Contain("(Venue B) won't book them yet"));
+            Assert.That(user, Does.Contain("about " + gap + " more fame"));
+            Assert.That(user, Does.Contain("Sal Moreno"));
+        }
+
+        [Test]
+        public void ManagerCallback_NamesVenue_FallsBackToYourManager()
+        {
+            var save = FameSave(YARG.Core.Difficulty.Medium, 5f);
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.ManagerCallback, Save = save, TierIndex = 1 });
+            Assert.That(user, Does.Contain("Venue B"));
+            Assert.That(user, Does.Contain("Task: Your manager tells"));
+            Assert.That(user, Does.Contain("booked"));
         }
     }
 }

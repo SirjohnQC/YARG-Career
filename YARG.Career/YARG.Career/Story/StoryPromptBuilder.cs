@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using YARG.Career.Model;
+using YARG.Career.Progression;
 
 namespace YARG.Career.Story
 {
@@ -58,6 +59,11 @@ namespace YARG.Career.Story
             }
 
             sb.AppendLine("Story so far: " + (string.IsNullOrWhiteSpace(story.Summary) ? "nothing yet." : story.Summary));
+            string? reputation = Fame.Reputation(save);
+            if (reputation != null)
+            {
+                sb.AppendLine("Reputation: " + reputation);
+            }
 
             var recent = story.History.Skip(System.Math.Max(0, story.History.Count - HistoryCount)).ToList();
             if (recent.Count > 0)
@@ -87,6 +93,27 @@ namespace YARG.Career.Story
             sb.AppendLine();
             sb.AppendLine(Instruction(r));
             return (SystemPrompt, sb.ToString());
+        }
+
+        /// <summary>The first cast member whose role mentions "manager", else "your manager".</summary>
+        public static string ManagerName(CareerSave? save)
+        {
+            var manager = save?.Story?.Cast?.FirstOrDefault(c => c?.Role != null
+                && c.Role.IndexOf("manager", System.StringComparison.OrdinalIgnoreCase) >= 0 && !string.IsNullOrWhiteSpace(c.Name));
+            return manager != null ? manager.Name.Trim() : "your manager";
+        }
+
+        public static string Capitalize(string text)
+        {
+            return string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
+        }
+
+        private static string VenueName(StoryRequest r)
+        {
+            var tiers = r.Save.Tiers;
+            return r.TierIndex >= 0 && r.TierIndex < tiers.Count && !string.IsNullOrWhiteSpace(tiers[r.TierIndex].Name)
+                ? tiers[r.TierIndex].Name
+                : "the next venue";
         }
 
         private static string Format(TierSong s)
@@ -126,6 +153,17 @@ namespace YARG.Career.Story
                 case StoryBeatKind.TierOutro:
                     return "Task: Write the wrap-up of the show (up to 1200 characters), then rewrite the whole story so far " +
                         "into \"summary\" in at most 120 words. \"band\" must be null.";
+                case StoryBeatKind.ManagerWall:
+                {
+                    int gap = System.Math.Max(0, Fame.Required(r.Save, r.TierIndex) - Fame.BandFame(r.Save));
+                    return "Task: " + Capitalize(ManagerName(r.Save)) + " tells the band the next venue (" + VenueName(r) +
+                        ") won't book them yet; they need about " + gap + " more fame. Go back and tighten up the sets. " +
+                        "Up to 600 characters, in the manager's voice. \"band\" and \"summary\" must be null.";
+                }
+                case StoryBeatKind.ManagerCallback:
+                    return "Task: " + Capitalize(ManagerName(r.Save)) + " tells the band that " + VenueName(r) +
+                        " called back: the band's fame got them booked. Up to 600 characters, in the manager's voice. " +
+                        "\"band\" and \"summary\" must be null.";
                 default:
                     return "";
             }
