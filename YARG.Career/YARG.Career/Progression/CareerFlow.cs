@@ -18,6 +18,8 @@ namespace YARG.Career.Progression
         TierOutroThenMap,
         /// <summary>Tell the final outro, then go back to the career slots.</summary>
         FinalOutroThenSlots,
+        /// <summary>The manager calls back (fame reached the next venue), then go to the Tier Map.</summary>
+        CallbackThenMap,
     }
 
     public class ReturnPlan
@@ -25,6 +27,13 @@ namespace YARG.Career.Progression
         public bool ShowReaction;
         public int TierIndex;
         public ReturnStep Step;
+        /// <summary>After the outro, the manager says fame is short for the next venue.</summary>
+        public bool ManagerWall;
+        /// <summary>After the reaction, the manager calls: fame opened <see cref="ReachedTier"/>.</summary>
+        public bool ManagerCallback;
+        /// <summary>Show the fame the pass earned on its row.</summary>
+        public bool FameStamp;
+        public int ReachedTier = -1;
     }
 
     /// <summary>Pure decisions and labels for the career menus.</summary>
@@ -99,6 +108,16 @@ namespace YARG.Career.Progression
         /// </summary>
         public static ReturnPlan PlanReturn(AttemptRecord? reaction, ProgressEvent ev, int gigTierIndex)
         {
+            return PlanReturn(reaction, new AttemptOutcome(ev, FameEvent.None), gigTierIndex, fameApplies: false);
+        }
+
+        /// <summary>
+        /// The return flow with fame. Order of telling: reaction, then the manager's call-back, then the step.
+        /// A wall is told after the venue's outro.
+        /// </summary>
+        public static ReturnPlan PlanReturn(AttemptRecord? reaction, AttemptOutcome outcome, int gigTierIndex, bool fameApplies)
+        {
+            var ev = outcome.Progress;
             var plan = new ReturnPlan
             {
                 ShowReaction = reaction != null,
@@ -125,7 +144,20 @@ namespace YARG.Career.Progression
             if (reaction == null)
             {
                 plan.Step = ReturnStep.StayOnTier;
+                return plan;
             }
+
+            plan.ManagerWall = outcome.Fame == FameEvent.Wall;
+            if (outcome.Fame == FameEvent.Reached)
+            {
+                plan.ManagerCallback = true;
+                plan.ReachedTier = outcome.ReachedTier;
+                if (plan.Step == ReturnStep.StayOnTier)
+                {
+                    plan.Step = ReturnStep.CallbackThenMap;
+                }
+            }
+            plan.FameStamp = fameApplies && reaction.Passed && !plan.ManagerCallback;
             return plan;
         }
 

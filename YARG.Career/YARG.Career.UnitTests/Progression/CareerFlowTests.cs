@@ -113,5 +113,52 @@ namespace YARG.Career.UnitTests.Progression
             Assert.That(CareerFlow.ClampTier(save, 5), Is.EqualTo(1));
             Assert.That(CareerFlow.ClampTier(new CareerSave(), 3), Is.EqualTo(0));
         }
+
+        [Test]
+        public void Wall_TellsOutroThenManagerThenMap()
+        {
+            var plan = CareerFlow.PlanReturn(Att(0, true), new AttemptOutcome(ProgressEvent.TierCompleted, FameEvent.Wall), 0, true);
+            Assert.That(plan.Step, Is.EqualTo(ReturnStep.TierOutroThenMap));
+            Assert.That(plan.ManagerWall, Is.True);
+            Assert.That(plan.ManagerCallback, Is.False);
+        }
+
+        [Test]
+        public void Reached_OnStay_GoesToMapViaCallback()
+        {
+            var plan = CareerFlow.PlanReturn(Att(0, true), new AttemptOutcome(ProgressEvent.None, FameEvent.Reached, 1), 0, true);
+            Assert.That(plan.Step, Is.EqualTo(ReturnStep.CallbackThenMap));
+            Assert.That(plan.ManagerCallback, Is.True);
+            Assert.That(plan.ReachedTier, Is.EqualTo(1));
+            Assert.That(plan.FameStamp, Is.False);
+        }
+
+        [Test]
+        public void Reached_WithEncoreUnlocked_KeepsEncoreIntro()
+        {
+            var plan = CareerFlow.PlanReturn(Att(1, true), new AttemptOutcome(ProgressEvent.EncoreUnlocked, FameEvent.Reached, 2), 1, true);
+            Assert.That(plan.Step, Is.EqualTo(ReturnStep.EncoreIntro));
+            Assert.That(plan.ManagerCallback, Is.True);
+            Assert.That(plan.ReachedTier, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Stamp_OnlyForPassesWhenFameApplies()
+        {
+            var none = new AttemptOutcome(ProgressEvent.None);
+            Assert.That(CareerFlow.PlanReturn(Att(0, true), none, 0, true).FameStamp, Is.True);
+            Assert.That(CareerFlow.PlanReturn(Att(0, false), none, 0, true).FameStamp, Is.False);
+            Assert.That(CareerFlow.PlanReturn(Att(0, true), none, 0, false).FameStamp, Is.False);
+        }
+
+        [Test]
+        public void NoReaction_NeverActs()
+        {
+            var plan = CareerFlow.PlanReturn(null, new AttemptOutcome(ProgressEvent.TierCompleted, FameEvent.Reached, 1), 2, true);
+            Assert.That(plan.Step, Is.EqualTo(ReturnStep.StayOnTier));
+            Assert.That(plan.ManagerWall || plan.ManagerCallback || plan.FameStamp, Is.False);
+            Assert.That(plan.ReachedTier, Is.EqualTo(-1));
+            Assert.That(plan.TierIndex, Is.EqualTo(2));
+        }
     }
 }
