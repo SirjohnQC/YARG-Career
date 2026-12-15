@@ -14,7 +14,7 @@ namespace YARG.Career.UnitTests.Story
             {
                 var s = CareerSettings.LoadOrCreate(path);
                 Assert.That(s.OllamaUrl, Is.EqualTo("http://localhost:11434"));
-                Assert.That(s.Model, Is.EqualTo("llama3.1:8b"));
+                Assert.That(s.Model, Is.EqualTo("hermes3:8b"));
                 Assert.That(s.TimeoutSeconds, Is.EqualTo(25));
                 Assert.That(File.Exists(path), Is.True);
             }
@@ -34,7 +34,7 @@ namespace YARG.Career.UnitTests.Story
             {
                 File.WriteAllText(path, "{ not json");
                 var s = CareerSettings.LoadOrCreate(path);
-                Assert.That(s.Model, Is.EqualTo("llama3.1:8b"));
+                Assert.That(s.Model, Is.EqualTo("hermes3:8b"));
                 Assert.That(File.ReadAllText(path), Is.EqualTo("{ not json"));
             }
             finally
@@ -82,7 +82,7 @@ namespace YARG.Career.UnitTests.Story
         public void Settings_BlankModelAndUrl_BackToDefaults()
         {
             var s = LoadFrom("{\"Model\": \"  \", \"OllamaUrl\": null}");
-            Assert.That(s.Model, Is.EqualTo("llama3.1:8b"));
+            Assert.That(s.Model, Is.EqualTo("hermes3:8b"));
             Assert.That(s.OllamaUrl, Is.EqualTo("http://localhost:11434"));
         }
     }

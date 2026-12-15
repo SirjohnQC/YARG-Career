@@ -7,7 +7,7 @@ namespace YARG.Career.Story
     public class CareerSettings
     {
         public string OllamaUrl = "http://localhost:11434";
-        public string Model = "llama3.1:8b";
+        public string Model = "hermes3:8b";
         public int TimeoutSeconds = 25;
         public ScoreWeights Weights = new ScoreWeights();
 
