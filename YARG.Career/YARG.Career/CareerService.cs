@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using YARG.Career.Model;
 using YARG.Career.Persistence;
 using YARG.Career.Progression;
@@ -88,11 +89,45 @@ namespace YARG.Career
                 throw new ArgumentException("StoryRequest.Save must be the same career save being updated.", nameof(r));
             }
 
-            var result = await _writer.WriteAsync(r, ct);
-            // StoryMemoryApplier appends the StoryBeat itself.
-            StoryMemoryApplier.Apply(s, r, result);
-            _store.Save(s);
+            var request = PrepareStory(s, r.Kind, r.TierIndex, r.LastAttempt);
+            var result = await WriteAsync(request, ct);
+            ApplyStory(s, request, result);
             return result;
+        }
+
+        /// <summary>
+        /// A story request that reads a deep copy of <paramref name="live"/>, so the writer can work off the
+        /// main thread while the live save keeps changing.
+        /// </summary>
+        public StoryRequest PrepareStory(CareerSave live, StoryBeatKind kind, int tierIndex, AttemptRecord attempt)
+        {
+            string json = JsonConvert.SerializeObject(live, JsonFile.Settings);
+            return new StoryRequest
+            {
+                Kind = kind,
+                Save = JsonConvert.DeserializeObject<CareerSave>(json, JsonFile.Settings),
+                TierIndex = tierIndex,
+                LastAttempt = attempt,
+            };
+        }
+
+        public Task<StoryBeatResult> WriteAsync(StoryRequest r, CancellationToken ct) => _writer.WriteAsync(r, ct);
+
+        /// <summary>
+        /// Applies a written beat to the live save and saves it. Returns false, changing nothing, when the slot no
+        /// longer holds this career (deleted, or replaced by a new one). IO failures from saving propagate.
+        /// </summary>
+        public bool ApplyStory(CareerSave live, StoryRequest r, StoryBeatResult result)
+        {
+            var onDisk = _store.Load(live.Slot);
+            if (onDisk == null || onDisk.CreatedAt != live.CreatedAt)
+            {
+                return false;
+            }
+            // StoryMemoryApplier appends the StoryBeat itself.
+            StoryMemoryApplier.Apply(live, r, result);
+            _store.Save(live);
+            return true;
         }
 
         public async Task<int> RefreshTierAsync(CareerSave s, IProgress<float> progress, CancellationToken ct)

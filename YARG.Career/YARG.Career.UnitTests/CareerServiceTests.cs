@@ -160,6 +160,61 @@ namespace YARG.Career.UnitTests
         }
 
         [Test]
+        public async Task PrepareStory_CopiesTheSave()
+        {
+            var (svc, _, _) = Make(40);
+            var (_, live) = await Create(svc);
+            var r = svc.PrepareStory(live, StoryBeatKind.TierIntro, 0, null);
+            Assert.That(r.Save, Is.Not.SameAs(live));
+            Assert.That(r.Save.BandName, Is.EqualTo(live.BandName));
+            Assert.That(r.Kind, Is.EqualTo(StoryBeatKind.TierIntro));
+            r.Save.Story.Beats.Add(new StoryBeat { Text = "x" });
+            Assert.That(live.Story.Beats.Count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task ApplyStory_AppliesToLiveAndSaves()
+        {
+            var (svc, store, _) = Make(40);
+            var (_, live) = await Create(svc);
+            var r = svc.PrepareStory(live, StoryBeatKind.TierIntro, 0, null);
+            var result = await svc.WriteAsync(r, CancellationToken.None);
+            Assert.That(svc.ApplyStory(live, r, result), Is.True);
+            Assert.That(live.Story.Beats.Count, Is.EqualTo(1));
+            Assert.That(store.Load(1).Story.Beats[0].Text, Is.EqualTo("hello"));
+        }
+
+        [Test]
+        public async Task ApplyStory_SlotDeleted_WritesNothing()
+        {
+            var (svc, store, _) = Make(40);
+            var (_, live) = await Create(svc);
+            var r = svc.PrepareStory(live, StoryBeatKind.TierIntro, 0, null);
+            store.Delete(1);
+            Assert.That(svc.ApplyStory(live, r, new StoryBeatResult { Text = "t" }), Is.False);
+            Assert.That(live.Story.Beats, Is.Empty);
+            Assert.That(store.GetSlotState(1), Is.EqualTo(SlotState.Empty));
+        }
+
+        [Test]
+        public async Task ApplyStory_SlotReplaced_WritesNothing()
+        {
+            var (svc, store, _) = Make(40);
+            var (_, live) = await Create(svc);
+            var r = svc.PrepareStory(live, StoryBeatKind.TierIntro, 0, null);
+            store.Delete(1);
+            var other = store.Load(1);
+            Assert.That(other, Is.Null);
+            var (_, second) = await svc.CreateAsync(1, Guid.NewGuid(), "Other", Instrument.FiveFretGuitar,
+                YARG.Core.Difficulty.Expert, 7, null, CancellationToken.None);
+            second.CreatedAt = live.CreatedAt.AddMinutes(1);
+            store.Save(second);
+            Assert.That(svc.ApplyStory(live, r, new StoryBeatResult { Text = "t" }), Is.False);
+            Assert.That(store.Load(1).BandName, Is.EqualTo("Other"));
+            Assert.That(store.Load(1).Story.Beats, Is.Empty);
+        }
+
+        [Test]
         public async Task Refresh_ReplacesMissingAndSaves()
         {
             // 100 songs -> 8 tiers of ~12 songs each, only 5 used per tier, so spares always exist.
