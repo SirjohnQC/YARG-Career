@@ -52,6 +52,12 @@ namespace YARG.Career.Story
         /// <summary>While true no new beat starts; one already being written may finish.</summary>
         public bool Paused { get; set; }
 
+        /// <summary>
+        /// Returns the object the menus currently hold for a career (the slots page reloads careers from disk), so a
+        /// beat is applied to the live save and never saves a stale one over newer progress. Null: the queued object.
+        /// </summary>
+        public Func<CareerSave, CareerSave> ResolveLive { get; set; }
+
         /// <summary>Raised inside Pump after a beat is applied and saved.</summary>
         public event Action<ToldBeat> Applied;
 
@@ -115,7 +121,7 @@ namespace YARG.Career.Story
             _pending.RemoveFirst();
             try
             {
-                next.Request = _service.PrepareStory(next.Save, next.Kind, next.TierIndex, next.Attempt);
+                next.Request = _service.PrepareStory(Live(next.Save), next.Kind, next.TierIndex, next.Attempt);
                 next.Task = _service.WriteAsync(next.Request, CancellationToken.None);
                 _running = next;
             }
@@ -123,6 +129,12 @@ namespace YARG.Career.Story
             {
                 Failed?.Invoke(e);
             }
+        }
+
+        private CareerSave Live(CareerSave queued)
+        {
+            var live = ResolveLive?.Invoke(queued);
+            return SameCareer(live, queued) ? live : queued;
         }
 
         private void Finish(Job job)
@@ -135,9 +147,10 @@ namespace YARG.Career.Story
             }
 
             var result = job.Task.Result ?? new StoryBeatResult();
+            var live = Live(job.Save);
             try
             {
-                if (!_service.ApplyStory(job.Save, job.Request, result))
+                if (!_service.ApplyStory(live, job.Request, result))
                 {
                     return; // the career was deleted or replaced meanwhile
                 }
@@ -150,7 +163,7 @@ namespace YARG.Career.Story
 
             var beat = new ToldBeat
             {
-                Save = job.Save,
+                Save = live,
                 Kind = job.Kind,
                 TierIndex = job.TierIndex,
                 Attempt = job.Attempt,

@@ -25,6 +25,8 @@ namespace YARG.Career
                 {
                     CareerRuntime.EnsureInitialized();
                     _queue = new StoryQueue(CareerRuntime.Service);
+                    // The slots page reloads careers from disk: beats go to the object the menus hold now.
+                    _queue.ResolveLive = save => StoryQueue.SameCareer(save, _openCareer) ? _openCareer : save;
                     _queue.Applied += OnApplied;
                     _queue.Failed += e => YargLogger.LogException(e, "Career: story beat failed");
 
@@ -51,10 +53,19 @@ namespace YARG.Career
             }
         }
 
-        /// <summary>No new story request starts while a gig is running (Ollama would compete with gameplay).</summary>
+        /// <summary>
+        /// No new story request starts while a gig is running (Ollama would compete with gameplay). Clearing it never
+        /// builds the career runtime, so a quickplay score screen stays free of career code.
+        /// </summary>
         public static bool GigRunning
         {
-            set => Queue.Paused = value;
+            set
+            {
+                if (value || _queue != null)
+                {
+                    Queue.Paused = value;
+                }
+            }
         }
 
         /// <summary>Queues a beat. Never throws.</summary>

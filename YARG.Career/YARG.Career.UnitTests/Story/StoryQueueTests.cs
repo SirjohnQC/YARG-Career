@@ -129,6 +129,43 @@ namespace YARG.Career.UnitTests.Story
         }
 
         [Test]
+        public void ReopenedCareer_BeatLandsInLiveObject_NewProgressSurvives()
+        {
+            var stale = NewSave(1);
+            _queue.Enqueue(stale, StoryBeatKind.TierOutro, 0);
+            _queue.Pump();
+
+            // The slots page reloads the career from disk; the player passes a song on the new object.
+            var live = _store.Load(1);
+            _queue.ResolveLive = s => StoryQueue.SameCareer(s, live) ? live : s;
+            live.Story.History.Add(new AttemptRecord { TierIndex = 0, SongHash = "h0", Passed = true });
+            _store.Save(live);
+
+            _writer.Complete(0);
+            _queue.Pump();
+
+            var loaded = _store.Load(1);
+            Assert.That(loaded.Story.History.Count, Is.EqualTo(1));
+            Assert.That(loaded.Story.Beats.Count, Is.EqualTo(1));
+            Assert.That(live.Story.Beats.Count, Is.EqualTo(1));
+            Assert.That(Take(live).Save, Is.SameAs(live));
+        }
+
+        [Test]
+        public void ReopenedCareer_WriterReadsLiveObject()
+        {
+            var stale = NewSave(1);
+            _queue.Enqueue(stale, StoryBeatKind.TierIntro, 1);
+            var live = _store.Load(1);
+            live.BandName = "Renamed";
+            _queue.ResolveLive = s => StoryQueue.SameCareer(s, live) ? live : s;
+
+            _queue.Pump();
+
+            Assert.That(_writer.Requests[0].Save.BandName, Is.EqualTo("Renamed"));
+        }
+
+        [Test]
         public void Paused_NoNewStart_RunningFinishes()
         {
             var save = NewSave(1);
