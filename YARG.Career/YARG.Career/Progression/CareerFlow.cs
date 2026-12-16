@@ -160,6 +160,61 @@ namespace YARG.Career.Progression
             return plan;
         }
 
+        /// <summary>
+        /// The story beats a gig result queues, in telling order: reaction, call-back, outro, wall.
+        /// The encore line is not here: it depends on the player's choice.
+        /// </summary>
+        public static System.Collections.Generic.List<(StoryBeatKind Kind, int TierIndex)> BeatsAfterGig(ReturnPlan plan, int tierCount)
+        {
+            var beats = new System.Collections.Generic.List<(StoryBeatKind Kind, int TierIndex)>();
+            if (plan.ShowReaction)
+            {
+                beats.Add((StoryBeatKind.SongReaction, plan.TierIndex));
+            }
+            if (plan.ManagerCallback && plan.ReachedTier >= 0)
+            {
+                beats.Add((StoryBeatKind.ManagerCallback, plan.ReachedTier));
+            }
+            if (plan.Step == ReturnStep.TierOutroThenMap || plan.Step == ReturnStep.FinalOutroThenSlots)
+            {
+                beats.Add((StoryBeatKind.TierOutro, plan.TierIndex));
+            }
+            if (plan.ManagerWall && plan.TierIndex + 1 < tierCount)
+            {
+                beats.Add((StoryBeatKind.ManagerWall, plan.TierIndex + 1));
+            }
+            return beats;
+        }
+
+        /// <summary>
+        /// The venue whose TierIntro to queue now that <paramref name="applied"/> was told, or -1: the next venue
+        /// after an outro (once it is open), or the venue a call-back opened.
+        /// </summary>
+        public static int FollowUpIntro(CareerSave save, StoryBeatKind applied, int tierIndex)
+        {
+            int venue;
+            switch (applied)
+            {
+                case StoryBeatKind.TierOutro:
+                    venue = tierIndex + 1;
+                    if (venue >= save.Tiers.Count || !save.Tiers[venue].Unlocked)
+                    {
+                        return -1;
+                    }
+                    break;
+                case StoryBeatKind.ManagerCallback:
+                    venue = tierIndex;
+                    if (venue < 0 || venue >= save.Tiers.Count)
+                    {
+                        return -1;
+                    }
+                    break;
+                default:
+                    return -1;
+            }
+            return NeedsTierIntro(save, venue) ? venue : -1;
+        }
+
         /// <summary>True until a TierIntro has been told for this tier (first visit only).</summary>
         public static bool NeedsTierIntro(CareerSave save, int tierIndex)
         {

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using YARG.Career.Model;
 using YARG.Career.Progression;
@@ -155,6 +157,101 @@ namespace YARG.Career.UnitTests.Progression
             Assert.That(plan.ManagerWall || plan.ManagerCallback, Is.False);
             Assert.That(plan.ReachedTier, Is.EqualTo(-1));
             Assert.That(plan.TierIndex, Is.EqualTo(2));
+        }
+            // ---- Story beats after a gig ----
+
+        private static CareerSave FourTiers()
+        {
+            var save = new CareerSave();
+            for (int i = 0; i < 4; i++)
+            {
+                save.Tiers.Add(new CareerTier
+                {
+                    Name = "Venue" + i,
+                    Songs = new List<TierSong> { new TierSong { SongHash = "h" + i } },
+                    Encore = new TierSong { SongHash = "e" + i },
+                });
+            }
+            return save;
+        }
+
+        private static (StoryBeatKind, int)[] Beats(ReturnPlan plan, int tierCount = 4)
+            => CareerFlow.BeatsAfterGig(plan, tierCount).Select(b => (b.Kind, b.TierIndex)).ToArray();
+
+        [Test]
+        public void BeatsAfterGig_TierCompletedWithWall()
+        {
+            var plan = new ReturnPlan { ShowReaction = true, TierIndex = 0, Step = ReturnStep.TierOutroThenMap, ManagerWall = true };
+            Assert.That(Beats(plan), Is.EqualTo(new[]
+            {
+                (StoryBeatKind.SongReaction, 0), (StoryBeatKind.TierOutro, 0), (StoryBeatKind.ManagerWall, 1),
+            }));
+        }
+
+        [Test]
+        public void BeatsAfterGig_Callback()
+        {
+            var plan = new ReturnPlan { ShowReaction = true, TierIndex = 0, Step = ReturnStep.CallbackThenMap, ManagerCallback = true, ReachedTier = 1 };
+            Assert.That(Beats(plan), Is.EqualTo(new[] { (StoryBeatKind.SongReaction, 0), (StoryBeatKind.ManagerCallback, 1) }));
+        }
+
+        [Test]
+        public void BeatsAfterGig_EncoreUnlocked()
+        {
+            var plan = new ReturnPlan { ShowReaction = true, TierIndex = 0, Step = ReturnStep.EncoreIntro };
+            Assert.That(Beats(plan), Is.EqualTo(new[] { (StoryBeatKind.SongReaction, 0) }));
+        }
+
+        [Test]
+        public void BeatsAfterGig_FinalOutro()
+        {
+            var plan = new ReturnPlan { ShowReaction = true, TierIndex = 3, Step = ReturnStep.FinalOutroThenSlots };
+            Assert.That(Beats(plan), Is.EqualTo(new[] { (StoryBeatKind.SongReaction, 3), (StoryBeatKind.TierOutro, 3) }));
+        }
+
+        [Test]
+        public void BeatsAfterGig_LastVenueWallDropped()
+        {
+            var plan = new ReturnPlan { ShowReaction = true, TierIndex = 3, Step = ReturnStep.FinalOutroThenSlots, ManagerWall = true };
+            Assert.That(Beats(plan).Any(b => b.Item1 == StoryBeatKind.ManagerWall), Is.False);
+        }
+
+        [Test]
+        public void FollowUpIntro_AfterOutro_UnlockedNext()
+        {
+            var save = FourTiers();
+            save.Tiers[1].Unlocked = true;
+            Assert.That(CareerFlow.FollowUpIntro(save, StoryBeatKind.TierOutro, 0), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FollowUpIntro_AfterOutro_LockedNext()
+        {
+            Assert.That(CareerFlow.FollowUpIntro(FourTiers(), StoryBeatKind.TierOutro, 0), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void FollowUpIntro_AfterOutro_IntroAlreadyTold()
+        {
+            var save = FourTiers();
+            save.Tiers[1].Unlocked = true;
+            save.Story.Beats.Add(new StoryBeat { Kind = StoryBeatKind.TierIntro, TierIndex = 1 });
+            Assert.That(CareerFlow.FollowUpIntro(save, StoryBeatKind.TierOutro, 0), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void FollowUpIntro_AfterLastOutro()
+        {
+            Assert.That(CareerFlow.FollowUpIntro(FourTiers(), StoryBeatKind.TierOutro, 3), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void FollowUpIntro_AfterCallback()
+        {
+            var save = FourTiers();
+            save.Tiers[2].Unlocked = true;
+            Assert.That(CareerFlow.FollowUpIntro(save, StoryBeatKind.ManagerCallback, 2), Is.EqualTo(2));
+            Assert.That(CareerFlow.FollowUpIntro(save, StoryBeatKind.SongReaction, 2), Is.EqualTo(-1));
         }
     }
 }
