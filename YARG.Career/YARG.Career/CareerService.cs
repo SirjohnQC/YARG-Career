@@ -120,6 +120,12 @@ namespace YARG.Career
         public bool ApplyStory(CareerSave live, StoryRequest r, StoryBeatResult result)
         {
             var onDisk = _store.Load(live.Slot);
+            if (onDisk == null && _store.GetSlotState(live.Slot) == SlotState.Damaged)
+            {
+                // Unreadable (locked, or from a newer version): keep the beat in memory, leave the file alone.
+                StoryMemoryApplier.Apply(live, r, result);
+                throw new System.IO.IOException($"Career slot {live.Slot} could not be read; the story beat was not saved.");
+            }
             if (onDisk == null || onDisk.CreatedAt != live.CreatedAt)
             {
                 return false;

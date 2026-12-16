@@ -166,6 +166,26 @@ namespace YARG.Career.UnitTests.Story
         }
 
         [Test]
+        public void Forget_DropsReadyAndQueuedBeatsOfThatCareerOnly()
+        {
+            var a = NewSave(1, "A");
+            var b = NewSave(2, "B");
+            _queue.Enqueue(a, StoryBeatKind.TierIntro, 0);
+            _queue.Pump();
+            _writer.Complete(0);
+            _queue.Pump();                                   // A's intro ready; A's wall starts below
+            _queue.Enqueue(a, StoryBeatKind.ManagerWall, 1);
+            _queue.Enqueue(b, StoryBeatKind.TierIntro, 0);
+
+            _queue.Forget(1);
+
+            Assert.That(_queue.TryTake(a, _ => true, out _), Is.False);
+            _queue.Pump();
+            Assert.That(_writer.Requests.Count, Is.EqualTo(2));
+            Assert.That(_writer.Requests[1].Save.BandName, Is.EqualTo("B"));
+        }
+
+        [Test]
         public void Paused_NoNewStart_RunningFinishes()
         {
             var save = NewSave(1);

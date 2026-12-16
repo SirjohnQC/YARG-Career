@@ -351,6 +351,7 @@ namespace YARG.Career.Menus
             try
             {
                 Store().Delete(slot);
+                CareerStory.ForgetSlot(slot);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

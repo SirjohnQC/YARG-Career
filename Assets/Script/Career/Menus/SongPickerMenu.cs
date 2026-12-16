@@ -133,7 +133,7 @@ namespace YARG.Career.Menus
                 new NavigationScheme.Entry(MenuAction.Yellow, "Menu.MusicLibrary.Search", () => EditSearch().Forget()),
                 new NavigationScheme.Entry(MenuAction.Blue, "Menu.Common.PickedOnly", TogglePickedOnly),
                 new NavigationScheme.Entry(MenuAction.Orange, "Menu.Common.ReadNote",
-                    () => CareerNotifier.Instance?.ReadLatest()),
+                    () => CareerNotifier.Instance?.ReadLatest(), hide: true), // the card itself says "Orange: read"
             };
         }
 

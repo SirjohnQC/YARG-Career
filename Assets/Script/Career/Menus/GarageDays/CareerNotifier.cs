@@ -38,6 +38,11 @@ namespace YARG.Career.Menus
         private bool _popupOpen;
         private CancellationTokenSource _cts;
 
+        // The filter TryTake runs, cached so an idle frame allocates nothing.
+        private int _openVenue;
+        private bool _cardFree;
+        private Func<ToldBeat, bool> _canShow;
+
         public static CareerNotifier Create(Transform menuManager)
         {
             var go = new GameObject("Career Notifier", typeof(RectTransform));
@@ -46,7 +51,7 @@ namespace YARG.Career.Menus
 
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 499; // just under the page turn (500)
+            canvas.sortingOrder = 102; // over the menus and help bar (100, 101), under YARG dialogs (103)
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
@@ -163,10 +168,11 @@ namespace YARG.Career.Menus
                 return;
             }
 
-            int openVenue = Active(CareerMenus.Tier) ? CareerMenus.Tier.TierIndex : -1;
-            bool cardFree = _cardBeat == null;
-            if (!CareerStory.Queue.TryTake(open, b => StoryNotes.CanShowNow(b.Kind, b.TierIndex, openVenue) &&
-                    (StoryNotes.StyleOf(b.Kind) == NoteStyle.Popup || cardFree), out var beat))
+            _openVenue = Active(CareerMenus.Tier) ? CareerMenus.Tier.TierIndex : -1;
+            _cardFree = _cardBeat == null;
+            _canShow ??= b => StoryNotes.CanShowNow(b.Kind, b.TierIndex, _openVenue) &&
+                (StoryNotes.StyleOf(b.Kind) == NoteStyle.Popup || _cardFree);
+            if (!CareerStory.Queue.TryTake(open, _canShow, out var beat))
             {
                 return;
             }

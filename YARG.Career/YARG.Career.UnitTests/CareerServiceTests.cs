@@ -215,6 +215,21 @@ namespace YARG.Career.UnitTests
         }
 
         [Test]
+        public async Task ApplyStory_SlotUnreadable_AppliesInMemoryWithoutSavingAndThrows()
+        {
+            var (svc, store, _) = Make(40);
+            var (_, live) = await Create(svc);
+            var r = svc.PrepareStory(live, StoryBeatKind.TierIntro, 0, null);
+            string path = Path.Combine(_dir, "career_slot1.json");
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.Throws<IOException>(() => svc.ApplyStory(live, r, new StoryBeatResult { Text = "t" }));
+            }
+            Assert.That(live.Story.Beats.Count, Is.EqualTo(1));
+            Assert.That(store.Load(1).Story.Beats, Is.Empty);
+        }
+
+        [Test]
         public async Task Refresh_ReplacesMissingAndSaves()
         {
             // 100 songs -> 8 tiers of ~12 songs each, only 5 used per tier, so spares always exist.

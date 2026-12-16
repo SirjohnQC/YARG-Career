@@ -157,7 +157,7 @@ namespace YARG.Career.Story
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                // Applied in memory but not saved: still show it.
+                // Applied in memory but not saved (the file could not be read or written): still show it.
                 Failed?.Invoke(e);
             }
 
@@ -188,6 +188,21 @@ namespace YARG.Career.Story
             }
             beat = null;
             return false;
+        }
+
+        /// <summary>Drops every ready and queued beat of a deleted slot (one being written is dropped on apply).</summary>
+        public void Forget(int slot)
+        {
+            _ready.RemoveAll(b => b.Save.Slot == slot);
+            for (var node = _pending.First; node != null;)
+            {
+                var next = node.Next;
+                if (node.Value.Save.Slot == slot)
+                {
+                    _pending.Remove(node);
+                }
+                node = next;
+            }
         }
 
         /// <summary>Drops ready beats of other careers; they stay in their save's story history.</summary>

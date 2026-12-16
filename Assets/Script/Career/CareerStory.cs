@@ -68,6 +68,16 @@ namespace YARG.Career
             }
         }
 
+        /// <summary>A career was deleted: its notes never show, and it is no longer the open career.</summary>
+        public static void ForgetSlot(int slot)
+        {
+            _queue?.Forget(slot);
+            if (_openCareer != null && _openCareer.Slot == slot)
+            {
+                _openCareer = null;
+            }
+        }
+
         /// <summary>Queues a beat. Never throws.</summary>
         public static void Tell(CareerSave save, StoryBeatKind kind, int tierIndex, AttemptRecord attempt = null)
         {
