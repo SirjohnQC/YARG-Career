@@ -22,6 +22,9 @@ your band's manager.
 Good to know
 - Your career saves live in the "career-data" folder next to the game.
   Keep it if you move or update the game.
+- Updates: "Play Career.bat" checks for a new version each time you start
+  it and offers to install it (only the changed files are downloaded when
+  you're one version behind). Your saves are kept.
 - Optional: the story can be written live by a local AI. Double-click
   "Install Story AI.bat": it installs Ollama (https://ollama.com) and
   downloads the story model (hermes3:8b, about 4.7 GB). Safe to run again.

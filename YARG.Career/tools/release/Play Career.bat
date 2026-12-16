@@ -3,6 +3,7 @@ rem YARG Career - keeps career saves next to the game, in career-data.
 rem - Uses the official YARG songs and venues from wherever the YARC Launcher downloaded them.
 rem - The first time, copies your normal YARG settings (song folders), profiles, bindings and custom presets
 rem   into career-data, so career finds your profile and songs. Your normal YARG is never changed.
+rem - Checks GitHub for a newer YARG Career and offers to update (update-career.ps1). Saves are kept.
 setlocal
 cd /d "%~dp0"
 set "DATA=%~dp0career-data"
@@ -42,9 +43,26 @@ if exist "%LSET%" (
 if defined YARC if not exist "%YARC%\Setlists" set "YARC="
 if not defined YARC if exist "%LOCALAPPDATA%\YARC\Setlists" set "YARC=%LOCALAPPDATA%\YARC"
 
-if defined YARC (
-  start "" "YARG.exe" -persistent-data-path "%DATA%" -download-location "%YARC%"
-) else (
-  rem No launcher setting found: YARG looks for the older launcher's settings itself.
-  start "" "YARG.exe" -persistent-data-path "%DATA%"
+rem 3. A newer YARG Career on GitHub? (Skipped quietly when offline.)
+set "NEWVER="
+set "DOUPDATE="
+if exist "%~dp0update-career.ps1" (
+  for /f "usebackq delims=" %%v in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0update-career.ps1" -Check`) do set "NEWVER=%%v"
+)
+if defined NEWVER (
+  echo.
+  echo  A new YARG Career is out: v%NEWVER%
+  choice /c YN /t 15 /d Y /m " Update now (Y starts in 15 seconds)"
+  if not errorlevel 2 set "DOUPDATE=1"
+)
+
+rem 4. Update if asked, then play. One block: cmd reads it whole, so the update may replace this file.
+(
+  if defined DOUPDATE powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0update-career.ps1" -Apply -To "%NEWVER%"
+  if defined YARC (
+    start "" "YARG.exe" -persistent-data-path "%DATA%" -download-location "%YARC%"
+  ) else (
+    start "" "YARG.exe" -persistent-data-path "%DATA%"
+  )
+  exit /b 0
 )
