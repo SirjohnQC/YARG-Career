@@ -206,11 +206,12 @@ namespace YARG.Career
                 YargLogger.LogException(e, "Career: failed to save attempt, continuing without it");
             }
 
-            // The song is over: the story may run again. A pass queues its beats now so the big ones are usually
-            // ready by the time the player is back in career. A fail is narrated on return (a Retry supersedes it).
-            CareerStory.GigRunning = false;
+            // A pass ends the gig: the story may run again, and the pass queues its beats now so the big ones are
+            // usually ready by the time the player is back in career. A fail stays paused (the fail menu may Retry
+            // straight into the song); it is narrated on return, and leaving the gig unpauses through Finish.
             if (attempt.Passed)
             {
+                CareerStory.GigRunning = false;
                 var plan = CareerFlow.PlanReturn(attempt, CareerSession.LastOutcome, CareerSession.TierIndex,
                     Fame.Applies(save));
                 foreach (var (kind, tier) in CareerFlow.BeatsAfterGig(plan, save.Tiers.Count))

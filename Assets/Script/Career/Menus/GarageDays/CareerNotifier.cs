@@ -117,13 +117,23 @@ namespace YARG.Career.Menus
             }
         }
 
+        // Not New Career: no career is open there, and its creation ends in an automatic page turn.
         private static bool InCareerMenu()
         {
-            return Active(CareerMenus.Slots) || Active(CareerMenus.NewCareer) || Active(CareerMenus.TierMap) ||
-                Active(CareerMenus.Tier) || Active(CareerMenus.Fame) || Active(CareerMenus.SongPicker);
+            return Active(CareerMenus.Slots) || Active(CareerMenus.TierMap) || Active(CareerMenus.Tier) ||
+                Active(CareerMenus.Fame) || Active(CareerMenus.SongPicker);
         }
 
         private static bool Active(Component menu) => menu != null && menu.gameObject.activeInHierarchy;
+
+        /// <summary>A showing career page is awaiting work of its own (a save, a reroll, a gig launch).</summary>
+        private static bool AnyMenuBusy()
+        {
+            return Busy(CareerMenus.Slots) || Busy(CareerMenus.NewCareer) || Busy(CareerMenus.TierMap) ||
+                Busy(CareerMenus.Tier) || Busy(CareerMenus.Fame) || Busy(CareerMenus.SongPicker);
+        }
+
+        private static bool Busy(CareerMenuBase menu) => Active(menu) && menu.IsBusy;
 
         private void Update()
         {
@@ -140,7 +150,7 @@ namespace YARG.Career.Menus
         private void ShowNextIfReady()
         {
             var open = CareerStory.OpenCareer;
-            if (open == null || _popupOpen || !InCareerMenu() || CareerStory.Queue.Paused)
+            if (open == null || _popupOpen || !InCareerMenu() || AnyMenuBusy() || CareerStory.Queue.Paused)
             {
                 return;
             }
@@ -234,7 +244,8 @@ namespace YARG.Career.Menus
         public void ReadLatest()
         {
             var beat = _cardBeat;
-            if (beat == null || _popupOpen)
+            if (beat == null || _popupOpen || AnyMenuBusy() ||
+                (DialogManager.Instance != null && DialogManager.Instance.IsDialogShowing))
             {
                 return;
             }

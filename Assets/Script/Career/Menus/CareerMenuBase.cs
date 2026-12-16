@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using YARG.Core.Input;
+using YARG.Core.Logging;
 using YARG.Menu;
 using YARG.Menu.Navigation;
+using YARG.Menu.Persistent;
 
 namespace YARG.Career.Menus
 {
@@ -33,6 +36,9 @@ namespace YARG.Career.Menus
 
         /// <summary>True while an async step (scan, story) runs; rows and Back ignore input.</summary>
         protected bool Busy { get; set; }
+
+        /// <summary>True while this page awaits work of its own (the notifier holds its notes meanwhile).</summary>
+        internal bool IsBusy => Busy;
 
         /// <summary>While busy, lets Back close the menu (cancelling the step). For library scans only.</summary>
         protected bool BackCancelsBusy { get; set; }
@@ -265,6 +271,14 @@ namespace YARG.Career.Menus
 
         private static void Turn(bool forward, Action swap)
         {
+            // A dialog owns the input scheme on top of the menu's: switching menus under it would pop the wrong
+            // scheme. Wait for it to close (a manager note may pop up on its own at any time).
+            if (DialogManager.Instance != null && DialogManager.Instance.IsDialogShowing)
+            {
+                TurnAfterDialog(forward, swap).Forget();
+                return;
+            }
+
             var turn = CareerPageTurn.Instance;
             if (turn != null)
             {
@@ -274,6 +288,19 @@ namespace YARG.Career.Menus
             {
                 swap();
             }
+        }
+
+        private static async UniTaskVoid TurnAfterDialog(bool forward, Action swap)
+        {
+            try
+            {
+                await CareerDialogs.WaitForNoDialog(System.Threading.CancellationToken.None);
+            }
+            catch (Exception e)
+            {
+                YargLogger.LogException(e, "Career: waiting for a dialog before a page turn failed");
+            }
+            Turn(forward, swap);
         }
 
         // ---- Rows ----
