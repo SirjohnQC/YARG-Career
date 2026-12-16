@@ -104,9 +104,9 @@ namespace YARG.Career.Menus
             GarageDays.Stretch(rootRect);
             _root = rootRect.gameObject;
 
-            // Dim YARG's screen so the sheet reads as laid on top of it; the help bar stays above.
-            var dim = CareerMenus.NewImage("Dim", rootRect, new Color(GarageDays.Charcoal.r, GarageDays.Charcoal.g,
-                GarageDays.Charcoal.b, 0.86f));
+            // Cover YARG's score screen completely (a translucent dim let its header and panels bleed through);
+            // the help bar stays above.
+            var dim = CareerMenus.NewImage("Dim", rootRect, GarageDays.Charcoal);
             dim.raycastTarget = false;
             GarageDays.Stretch(dim.rectTransform);
 
