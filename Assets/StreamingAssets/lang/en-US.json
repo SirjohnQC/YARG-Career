@@ -127,6 +127,7 @@
         "Common": {
             "Apply": "Apply",
             "Reroll": "Reroll",
+            "ReadNote": "Read note",
             "Fame": "Fame",
             "PickedOnly": "Picked Only",
             "Back": "Back",

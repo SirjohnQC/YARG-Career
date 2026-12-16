@@ -466,20 +466,8 @@ namespace YARG.Career.Menus
                     return;
             }
 
-            // The career exists now: tell its intro, then go to the tour map.
-            Busy = true;
-            try
-            {
-                await StoryPanel.TellAsync(save, StoryBeatKind.CareerIntro, 0, null, save.BandName, ct);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            finally
-            {
-                Busy = false;
-            }
+            // The career exists now: queue its intro (it pops up on the map once the manager has written it).
+            CareerStory.Tell(save, StoryBeatKind.CareerIntro, 0);
 
             // Leave the slots menu under the map so Back from the map goes to the slots.
             TurnForward(() =>

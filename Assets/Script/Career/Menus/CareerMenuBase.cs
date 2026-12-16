@@ -201,6 +201,8 @@ namespace YARG.Career.Menus
                 new NavigationScheme.Entry(MenuAction.Down, "Menu.Common.Down",
                     context => Step(context.IsRepeat, true)),
                 new NavigationScheme.Entry(MenuAction.Red, "Menu.Common.Back", Back),
+                new NavigationScheme.Entry(MenuAction.Orange, "Menu.Common.ReadNote",
+                    () => CareerNotifier.Instance?.ReadLatest()),
             };
         }
 

@@ -28,9 +28,11 @@ namespace YARG.Career.Menus
         private CareerSave _save;
         private int _tier;
 
+        /// <summary>The venue this page shows (the notifier shows its intro only here).</summary>
+        public int TierIndex => _tier;
+
         // Set only when opened on the way back from a gig; consumed by the next open.
         private ReturnPlan _plan;
-        private AttemptRecord _reaction;
         // A song to select when the setlist opens (the fame page's "where to get more"); consumed by the next open.
         private string _selectHash;
 
@@ -41,7 +43,6 @@ namespace YARG.Career.Menus
             _save = save;
             _tier = save == null ? 0 : CareerFlow.ClampTier(save, tierIndex);
             _plan = plan;
-            _reaction = reaction;
         }
 
         private CareerTier Tier => _save.Tiers[_tier];
@@ -414,9 +415,7 @@ namespace YARG.Career.Menus
         {
             var ct = Lifetime;
             var plan = _plan;
-            var reaction = _reaction;
             _plan = null;
-            _reaction = null;
 
             Busy = true;
             _preview.Stop(fade: true);
@@ -424,57 +423,40 @@ namespace YARG.Career.Menus
             {
                 await RefreshSongs();
 
+                // The gig's beats were queued when it was recorded; the page never waits for the manager.
                 if (plan == null)
                 {
                     if (CareerFlow.NeedsTierIntro(_save, _tier))
                     {
-                        await StoryPanel.TellAsync(_save, StoryBeatKind.TierIntro, _tier, null, Tier.Name, ct);
+                        CareerStory.Tell(_save, StoryBeatKind.TierIntro, _tier);
                     }
                     return;
-                }
-
-                if (plan.ShowReaction)
-                {
-                    await StoryPanel.TellAsync(_save, StoryBeatKind.SongReaction, plan.TierIndex, reaction,
-                        reaction.Title ?? "The gig", ct);
-                }
-                if (plan.ManagerCallback && plan.ReachedTier >= 0)
-                {
-                    await StoryPanel.TellAsync(_save, StoryBeatKind.ManagerCallback, plan.ReachedTier, null, ManagerTitle(), ct);
                 }
 
                 switch (plan.Step)
                 {
                     case ReturnStep.EncoreIntro:
                     {
-                        int choice = await StoryPanel.TellAsync(_save, StoryBeatKind.EncoreIntro, plan.TierIndex, null,
-                            "Encore", ct, "Play encore", "Later");
+                        int choice = await CareerDialogs.ChoiceAsync("Encore", "The crowd wants one more.", ct,
+                            "Play encore", "Later");
                         if (choice == 0 && Tier.Encore != null)
                         {
                             Busy = false;
                             Play(Tier.Encore, true);
                         }
+                        else
+                        {
+                            CareerStory.Tell(_save, StoryBeatKind.EncoreIntro, plan.TierIndex);
+                        }
                         break;
                     }
                     case ReturnStep.TierOutroThenMap:
-                        // Awaited, so the outro's summary is applied and saved before any next TierIntro is requested.
-                        await StoryPanel.TellAsync(_save, StoryBeatKind.TierOutro, plan.TierIndex, null, Tier.Name, ct);
-                        if (plan.ManagerWall && plan.TierIndex + 1 < _save.Tiers.Count)
-                        {
-                            await StoryPanel.TellAsync(_save, StoryBeatKind.ManagerWall, plan.TierIndex + 1, null,
-                                ManagerTitle(), ct);
-                        }
-                        CareerMenus.TierMap.FocusCurrentTier();
-                        TurnBack(Manager.PopMenu);
-                        break;
                     case ReturnStep.CallbackThenMap:
-                        // The call-back was told above; the new venue waits on the map.
+                        // The outro or call-back pops up on the map once it is written.
                         CareerMenus.TierMap.FocusCurrentTier();
                         TurnBack(Manager.PopMenu);
                         break;
                     case ReturnStep.FinalOutroThenSlots:
-                        await StoryPanel.TellAsync(_save, StoryBeatKind.TierOutro, plan.TierIndex, null,
-                            "Career complete", ct);
                         TurnBack(() =>
                         {
                             Manager.PopMenu(); // to the map
@@ -499,11 +481,6 @@ namespace YARG.Career.Menus
                     PreviewSelected();
                 }
             }
-        }
-
-        private string ManagerTitle()
-        {
-            return StoryPromptBuilder.Capitalize(StoryPromptBuilder.ManagerName(_save));
         }
 
         private void RerollSelected()
