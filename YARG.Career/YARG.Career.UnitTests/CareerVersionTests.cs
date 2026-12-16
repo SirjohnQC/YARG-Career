@@ -7,7 +7,7 @@ namespace YARG.Career.UnitTests
         [Test]
         public void Label_ReadsYargCareerAndVersion()
         {
-            Assert.That(CareerVersion.Label, Is.EqualTo("YARG Career v0.2.0"));
+            Assert.That(CareerVersion.Label, Is.EqualTo("YARG Career v0.2.1"));
         }
     }
 }
