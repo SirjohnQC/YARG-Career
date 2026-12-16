@@ -16,29 +16,22 @@ using YARG.Menu.Persistent;
 namespace YARG.Career.Menus
 {
     /// <summary>
-    /// Shows a story beat in a YARG message dialog: "The band is talking…" while the story writer works,
-    /// then the text and the given buttons. The wait is bounded by FallbackStoryWriter's timeout (max 25 s),
-    /// after which template text is used, so no extra timer is needed here.
+    /// Shows a story beat whose text is already written, in the Garage Days zine dialog with the manager's face.
     /// </summary>
     public static class StoryPanel
     {
-        public const string WaitingText = "The band is talking…";
-
         /// <summary>
-        /// Tells a beat and returns the index of the button the player picked, or -1 if the dialog was
-        /// dismissed any other way (callers treat -1 as Later/Back, never as the first choice). The save must not be
-        /// changed by anyone while this runs (the writer may read it off the main thread).
-        /// Throws <see cref="OperationCanceledException"/> if <paramref name="ct"/> is cancelled.
+        /// Shows the beat and returns the index of the button the player picked, or -1 if the dialog was dismissed
+        /// any other way. Throws <see cref="OperationCanceledException"/> if <paramref name="ct"/> is cancelled.
         /// </summary>
-        public static async UniTask<int> TellAsync(CareerSave save, StoryBeatKind kind, int tierIndex,
-            AttemptRecord attempt, string title, CancellationToken ct, params string[] buttons)
+        public static async UniTask<int> ShowAsync(CareerSave save, StoryBeatKind kind, int tierIndex,
+            AttemptRecord attempt, string title, string text, CancellationToken ct, params string[] buttons)
         {
             await CareerDialogs.WaitForNoDialog(ct);
 
-            var dialog = DialogManager.Instance.ShowMessage(title, WaitingText);
-            dialog.ClearButtons();
-            // A zine page with the manager's face for the moment (the venue's photo if the face is missing);
-            // "The band is talking..." in marker while the writer works.
+            var dialog = DialogManager.Instance.ShowMessage(title,
+                string.IsNullOrWhiteSpace(text) ? ToldBeat.NothingToSay : text);
+            // A zine page with the manager's face for the moment (the venue's photo if the face is missing).
             var photo = GarageDays.ManagerPhoto(ManagerMoods.For(kind, attempt));
             string caption = StoryPromptBuilder.Capitalize(StoryPromptBuilder.ManagerName(save));
             if (photo == null)
@@ -47,67 +40,9 @@ namespace YARG.Career.Menus
                 caption = save != null && tierIndex >= 0 && tierIndex < save.Tiers.Count ? save.Tiers[tierIndex].Name : "";
             }
             DialogSkin.Apply(dialog, photo, caption, story: true);
-            DialogSkin.StartWaiting(dialog);
-
-            string text;
-            try
-            {
-                var request = new StoryRequest
-                {
-                    Kind = kind,
-                    Save = save,
-                    TierIndex = tierIndex,
-                    LastAttempt = attempt,
-                };
-                var result = await CareerRuntime.Service.TellAsync(save, request, ct);
-                text = result?.Text;
-            }
-            catch (OperationCanceledException)
-            {
-                await UniTask.SwitchToMainThread();
-                CloseIfOpen(dialog);
-                throw;
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-            {
-                YargLogger.LogException(e, "Career: failed to save the story");
-                text = "(The story couldn't be saved.)";
-            }
-            catch (Exception e)
-            {
-                YargLogger.LogException(e, "Career: story beat failed");
-                text = null;
-            }
-
-            await UniTask.SwitchToMainThread();
-            if (ct.IsCancellationRequested)
-            {
-                CloseIfOpen(dialog);
-                throw new OperationCanceledException(ct);
-            }
-            if (dialog == null)
-            {
-                // Destroyed from outside: a dismissal, never a choice.
-                return -1;
-            }
-
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                text = "The band has nothing to say right now.";
-            }
-            DialogSkin.StopWaiting(dialog);
-            dialog.Message.text = text;
 
             CareerDialogs.AddChoices(dialog, buttons.Length == 0 ? new[] { "Continue" } : buttons);
             return await CareerDialogs.WaitForChoice(dialog, ct);
-        }
-
-        private static void CloseIfOpen(Dialog dialog)
-        {
-            if (dialog != null && dialog.gameObject.activeSelf)
-            {
-                DialogManager.Instance.ClearDialog();
-            }
         }
     }
 

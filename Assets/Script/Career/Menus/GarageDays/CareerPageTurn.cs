@@ -20,6 +20,9 @@ namespace YARG.Career.Menus
 
         public static CareerPageTurn Instance { get; private set; }
 
+        /// <summary>True while a page is turning.</summary>
+        public bool Turning => _running != null;
+
         private GameObject _root;
         private RectMask2D _clip;
         private RawImage _page;

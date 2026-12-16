@@ -17,8 +17,6 @@ namespace YARG.Career.Menus
     /// </summary>
     public static class DialogSkin
     {
-        private const string Waiting = "The band is talking";
-        private static readonly string[] WaitingFrames = { Waiting, Waiting + ".", Waiting + "..", Waiting + "..." };
         private static bool _warned;
 
         /// <summary>
@@ -137,55 +135,6 @@ namespace YARG.Career.Menus
             {
                 Warn(e);
             }
-        }
-
-        /// <summary>"The band is talking…" in marker, with dots that come and go, until <see cref="StopWaiting"/>.</summary>
-        public static void StartWaiting(MessageDialog dialog)
-        {
-            var msg = dialog != null ? dialog.Message : null;
-            if (msg == null)
-            {
-                return;
-            }
-            DOTween.Kill(msg);
-            if (GarageDays.HandFont != null)
-            {
-                msg.font = GarageDays.HandFont;
-            }
-            msg.enableAutoSizing = false;
-            msg.fontSize = 44;
-            msg.alignment = TextAlignmentOptions.Center;
-            msg.text = WaitingFrames[0];
-
-            int shown = 0;
-            float phase = 0f;
-            DOTween.To(() => phase, v =>
-                {
-                    phase = v;
-                    int frame = Mathf.Clamp((int) v, 0, WaitingFrames.Length - 1);
-                    if (frame != shown && msg != null)
-                    {
-                        shown = frame;
-                        msg.text = WaitingFrames[frame];
-                    }
-                }, WaitingFrames.Length - 0.001f, 1.6f)
-                .SetEase(Ease.Linear)
-                .SetLoops(-1, LoopType.Restart)
-                .SetTarget(msg)
-                .SetLink(msg.gameObject)
-                .SetUpdate(true);
-        }
-
-        /// <summary>Stops the waiting dots and puts the typewriter style back, ready for the story text.</summary>
-        public static void StopWaiting(MessageDialog dialog)
-        {
-            var msg = dialog != null ? dialog.Message : null;
-            if (msg == null)
-            {
-                return;
-            }
-            DOTween.Kill(msg);
-            StyleMessage(msg);
         }
 
         private static void StyleMessage(TextMeshProUGUI message)

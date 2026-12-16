@@ -96,6 +96,15 @@ namespace YARG.Career.Menus
                     YargLogger.LogException(pageTurnError, "Career: page turn unavailable");
                 }
 
+                try
+                {
+                    CareerNotifier.Create(menuManager);
+                }
+                catch (Exception notifierError)
+                {
+                    YargLogger.LogException(notifierError, "Career: manager notes unavailable");
+                }
+
                 AddMainMenuButton(mainMenu, quickplay);
                 Built = true;
             }
