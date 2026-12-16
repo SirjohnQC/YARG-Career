@@ -46,6 +46,7 @@ namespace YARG.Career.Menus
         {
             _save = save;
             _selected = selected;
+            CareerStory.OpenCareer = save;
         }
 
         /// <summary>Next time the map opens, select the current (newest unlocked) tier.</summary>

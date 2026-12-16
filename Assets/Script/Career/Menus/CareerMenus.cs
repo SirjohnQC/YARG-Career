@@ -146,6 +146,11 @@ namespace YARG.Career.Menus
             try
             {
                 plan.TierIndex = CareerFlow.ClampTier(save, plan.TierIndex);
+                // A pass queued its beats when it was recorded; a fail is narrated now that it wasn't superseded.
+                if (reaction != null && !reaction.Passed)
+                {
+                    CareerStory.Tell(save, Model.StoryBeatKind.SongReaction, reaction.TierIndex, reaction);
+                }
                 TierMap.SetSave(save, plan.TierIndex);
                 Tier.SetContext(save, plan.TierIndex, plan, reaction);
 

@@ -78,6 +78,7 @@ namespace YARG.Career
             CareerSession.PendingReaction = null;
             CareerSession.LastOutcome = default;
             CareerSession.Begin(s, tierIndex, song, encore);
+            CareerStory.GigRunning = true; // no new story requests while the song plays
             YARG.Career.Menus.CareerLoadingStrip.Attach();
             GlobalVariables.Instance.LoadScene(SceneIndex.Gameplay);
             return true;
@@ -97,10 +98,13 @@ namespace YARG.Career
         /// </summary>
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (scene.buildIndex == (int) SceneIndex.Gameplay && CareerSession.Active &&
-                CareerSession.PendingReaction != null && !CareerSession.PendingReaction.Passed)
+            if (scene.buildIndex == (int) SceneIndex.Gameplay && CareerSession.Active)
             {
-                CareerSession.PendingReaction = null;
+                CareerStory.GigRunning = true; // a Retry runs the song again
+                if (CareerSession.PendingReaction != null && !CareerSession.PendingReaction.Passed)
+                {
+                    CareerSession.PendingReaction = null;
+                }
             }
         }
 
@@ -130,6 +134,7 @@ namespace YARG.Career
         {
             RestoreProfile();
             CareerSession.End();
+            CareerStory.GigRunning = false;
         }
 
         /// <summary>Ends the gig and asks the menu to reopen the career.</summary>
@@ -199,6 +204,19 @@ namespace YARG.Career
             {
                 CareerSession.LastOutcome = default;
                 YargLogger.LogException(e, "Career: failed to save attempt, continuing without it");
+            }
+
+            // The song is over: the story may run again. A pass queues its beats now so the big ones are usually
+            // ready by the time the player is back in career. A fail is narrated on return (a Retry supersedes it).
+            CareerStory.GigRunning = false;
+            if (attempt.Passed)
+            {
+                var plan = CareerFlow.PlanReturn(attempt, CareerSession.LastOutcome, CareerSession.TierIndex,
+                    Fame.Applies(save));
+                foreach (var (kind, tier) in CareerFlow.BeatsAfterGig(plan, save.Tiers.Count))
+                {
+                    CareerStory.Tell(save, kind, tier, kind == StoryBeatKind.SongReaction ? attempt : null);
+                }
             }
         }
 
