@@ -51,6 +51,9 @@ namespace YARG.Career.Menus
 
         public bool IsSelector => OnLeft != null || OnRight != null;
 
+        /// <summary>The handlers play their own sound (e.g. per difficulty), so Left/Right and Confirm stay quiet.</summary>
+        public bool PlaysOwnSounds;
+
         /// <summary>The menu's Left/Right on a control: its handler, with the career sound when it has one.</summary>
         public static void Step(GarageControl control, bool right)
         {
@@ -59,7 +62,10 @@ namespace YARG.Career.Menus
             {
                 return;
             }
-            CareerSounds.Play(right ? CareerSound.Right : CareerSound.Left);
+            if (!control.PlaysOwnSounds)
+            {
+                CareerSounds.Play(right ? CareerSound.Right : CareerSound.Left);
+            }
             handler();
         }
 
@@ -76,7 +82,7 @@ namespace YARG.Career.Menus
 
         public override void Confirm()
         {
-            if (OnConfirm != null && !OpensPage)
+            if (OnConfirm != null && !OpensPage && !PlaysOwnSounds)
             {
                 CareerSounds.Play(ConfirmSound);
             }

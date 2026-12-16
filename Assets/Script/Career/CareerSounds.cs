@@ -63,11 +63,40 @@ namespace YARG.Career
             {
                 Get("UI", name);
             }
+            foreach (var name in DifficultyNames)
+            {
+                Get("UI", name);
+            }
         }
 
         public static void Play(CareerSound sound)
         {
             PlayFile("UI", UiNames[sound]);
+        }
+
+        /// <summary>The difficulties with their own sound, easiest (sloppiest guitar) first.</summary>
+        private static readonly string[] DifficultyNames =
+        {
+            "difficulty_easy", "difficulty_medium", "difficulty_hard", "difficulty_expert",
+        };
+
+        /// <summary>
+        /// The guitar for a difficulty on the New Career screen: a sloppy clunk for Easy up to a shred for Expert.
+        /// Falls back to the Right sound when the file is missing.
+        /// </summary>
+        public static void PlayDifficulty(YARG.Core.Difficulty difficulty)
+        {
+            string name = difficulty switch
+            {
+                YARG.Core.Difficulty.Easy => DifficultyNames[0],
+                YARG.Core.Difficulty.Medium => DifficultyNames[1],
+                YARG.Core.Difficulty.Hard => DifficultyNames[2],
+                _ => DifficultyNames[3],
+            };
+            if (PlayFile("UI", name) <= 0)
+            {
+                Play(CareerSound.Right);
+            }
         }
 
         /// <summary>"Ah man", or "ah man again" when the band has failed this song before.</summary>

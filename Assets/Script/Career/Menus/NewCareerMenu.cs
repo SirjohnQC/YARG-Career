@@ -93,6 +93,7 @@ namespace YARG.Career.Menus
             GarageDays.At(GarageDays.SectionLabel(form, "DIFFICULTY").rectTransform, 64, 330, 600, 34);
             var difficultyNames = CareerFlow.OfferedDifficulties.Select(CareerFlow.DifficultyName).ToArray();
             _difficultyControl = GarageControl.ChoiceRow(form, "Difficulty", difficultyNames, out _selectDifficulty);
+            _difficultyControl.PlaysOwnSounds = true; // each difficulty has its own guitar sound
             GarageDays.At((UnityEngine.RectTransform) _difficultyControl.transform, 60, 368, 900, 76);
 
             GarageDays.At(GarageDays.SectionLabel(form, "INSTRUMENT").rectTransform, 64, 474, 600, 34);
@@ -255,6 +256,7 @@ namespace YARG.Career.Menus
         private void ChangeDifficulty(int delta)
         {
             _difficulty = CareerFlow.Step(CareerFlow.OfferedDifficulties, _difficulty, delta);
+            CareerSounds.PlayDifficulty(_difficulty);
             Refresh();
             _difficultyControl.Stamp();
             NudgePaper();
