@@ -24,6 +24,8 @@ namespace YARG.Career.Menus
         // Where the red road reached last time each career's map was shown (memory only, never saved).
         private static readonly Dictionary<(int Slot, DateTime CreatedAt), int> LastSeenTier = new();
 
+        protected override CareerTab? Tab => CareerTab.NextVenue;
+
         private CareerSave _save;
         private int _selected = -1;
 
@@ -58,7 +60,7 @@ namespace YARG.Career.Menus
 
         protected override void BuildContent(string title)
         {
-            GarageBackdrop.Create(transform, "<color=#A13B30>02</color> / THE ROAD");
+            GarageBackdrop.Create(transform, CareerTabs.Chapter(CareerTab.NextVenue));
 
             var sheet = GarageDays.MapSheet(transform, -0.8f);
             GarageDays.At(sheet, 60, 170, 1180, 760);
@@ -95,10 +97,6 @@ namespace YARG.Career.Menus
                 "Menu.Common.Previous", () => GarageControl.Step(Group.SelectedBehaviour as GarageControl, false)));
             entries.Add(new NavigationScheme.Entry(MenuAction.Right,
                 "Menu.Common.Next", () => GarageControl.Step(Group.SelectedBehaviour as GarageControl, true)));
-            if (Fame.Applies(_save))
-            {
-                entries.Add(new NavigationScheme.Entry(MenuAction.Blue, "Menu.Common.Fame", () => Guarded(OpenFame)));
-            }
             return entries;
         }
 
@@ -375,8 +373,7 @@ namespace YARG.Career.Menus
 
         private void OpenFame()
         {
-            CareerMenus.Fame.SetContext(_save);
-            TurnForward(() => Manager.PushMenu(MenuManager.Menu.CareerFame));
+            SwitchTab(CareerTab.Fame, true);
         }
 
         private int FameNeeded()
@@ -392,10 +389,10 @@ namespace YARG.Career.Menus
             // The meter itself opens the fame page too.
             Clickable(_meter.Root);
 
-            // A red FAME stamp beside the meter: the visible way to the fame page (Blue still works).
+            // A red FAME stamp beside the meter: the visible way to the fame page (Blue steps to it as the next tab).
             var tagText = GarageDays.Stamp(transform, "FAME", -4f);
             _fameTag = (RectTransform) tagText.transform.parent;
-            GarageDays.At(_fameTag, 1050, 122, 150, 64); // CAREER: top of the map, pinned over its edge
+            GarageDays.At(_fameTag, 1050, 150, 150, 64); // CAREER: top of the map, pinned over its edge, just below the tab strip (y 94-140)
             Clickable(_fameTag);
             _fameTag.gameObject.SetActive(false);
         }

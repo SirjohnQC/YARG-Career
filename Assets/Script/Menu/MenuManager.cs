@@ -159,6 +159,11 @@ namespace YARG.Menu
                 throw new InvalidOperationException($"Failed to open menu {menu}.");
             }
 
+            if (_openMenus.TryPeek(out var topEnum) && topEnum == menu)
+            {
+                return;
+            }
+
             if (_openMenus.TryPop(out var currentMenuEnum) &&
                 _menus.TryGetValue(currentMenuEnum, out var currentMenu))
             {

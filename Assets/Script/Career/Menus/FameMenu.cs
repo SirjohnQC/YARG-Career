@@ -20,6 +20,8 @@ namespace YARG.Career.Menus
     /// </summary>
     public class FameMenu : CareerMenuBase
     {
+        protected override CareerTab? Tab => CareerTab.Fame;
+
         private CareerSave _save;
 
         public void SetContext(CareerSave save)
@@ -52,7 +54,7 @@ namespace YARG.Career.Menus
 
         protected override void BuildContent(string title)
         {
-            GarageBackdrop.Create(transform, "<color=#A13B30>03</color> / FAME");
+            GarageBackdrop.Create(transform, CareerTabs.Chapter(CareerTab.Fame));
 
             // Left page: total, meter, ledger.
             var left = GarageDays.PaperSheet(transform, -0.6f);
