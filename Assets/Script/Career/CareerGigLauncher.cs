@@ -10,6 +10,7 @@ using YARG.Core.Game;
 using YARG.Core.Logging;
 using YARG.Core.Song;
 using YARG.Player;
+using YARG.Settings.Customization;
 using YARG.Song;
 
 namespace YARG.Career
@@ -21,6 +22,9 @@ namespace YARG.Career
         private static Instrument _savedInstrument;
         private static Difficulty _savedDifficulty;
         private static Modifier _savedModifiers;
+        private static Guid _savedTheme;
+        private static Guid _savedColors;
+        private static Guid _savedCamera;
 
         /// <summary>
         /// Starts a gig. Returns false, changing nothing, if the career's profile has no player
@@ -63,12 +67,50 @@ namespace YARG.Career
                 _savedInstrument = _profile.CurrentInstrument;
                 _savedDifficulty = _profile.CurrentDifficulty;
                 _savedModifiers = _profile.CurrentModifiers;
+                _savedTheme = _profile.ThemePreset;
+                _savedColors = _profile.ColorProfile;
+                _savedCamera = _profile.CameraPreset;
             }
 
             var profile = player.Profile;
             profile.CurrentInstrument = s.Instrument;
             profile.CurrentDifficulty = s.Difficulty;
             profile.RemoveModifiers(profile.CurrentModifiers);
+
+            // Borrow the career's look. An empty or unresolved Guid keeps the profile's own.
+            if (s.LookTheme != Guid.Empty)
+            {
+                if (CustomContentManager.ThemePresets.TryGetPresetById(s.LookTheme, out _))
+                {
+                    profile.ThemePreset = s.LookTheme;
+                }
+                else
+                {
+                    YargLogger.LogFormatWarning("Career: gig look preset {0} not found; using the profile's own", s.LookTheme);
+                }
+            }
+            if (s.LookColors != Guid.Empty)
+            {
+                if (CustomContentManager.ColorProfiles.TryGetPresetById(s.LookColors, out _))
+                {
+                    profile.ColorProfile = s.LookColors;
+                }
+                else
+                {
+                    YargLogger.LogFormatWarning("Career: gig look preset {0} not found; using the profile's own", s.LookColors);
+                }
+            }
+            if (s.LookCamera != Guid.Empty)
+            {
+                if (CustomContentManager.CameraSettings.TryGetPresetById(s.LookCamera, out _))
+                {
+                    profile.CameraPreset = s.LookCamera;
+                }
+                else
+                {
+                    YargLogger.LogFormatWarning("Career: gig look preset {0} not found; using the profile's own", s.LookCamera);
+                }
+            }
 
             GlobalVariables.State = PersistentState.Default;
             GlobalVariables.State.CurrentSong = entry;
@@ -108,7 +150,7 @@ namespace YARG.Career
             }
         }
 
-        /// <summary>Puts the profile's own instrument, difficulty and modifiers back. Safe to call repeatedly.</summary>
+        /// <summary>Puts the profile's own instrument, difficulty, modifiers and look back. Safe to call repeatedly.</summary>
         public static void RestoreProfile()
         {
             if (_profile == null)
@@ -123,6 +165,9 @@ namespace YARG.Career
             {
                 _profile.AddSingleModifier(_savedModifiers);
             }
+            _profile.ThemePreset = _savedTheme;
+            _profile.ColorProfile = _savedColors;
+            _profile.CameraPreset = _savedCamera;
             _profile = null;
         }
 
