@@ -14,7 +14,7 @@ using YARG.Menu.Navigation;
 namespace YARG.Career.Menus
 {
     /// <summary>
-    /// The fame page, off the tour map (Medium and up): on the left the band's fame, the meter and what every
+    /// The Fame tab (Medium and up): on the left the band's fame, the meter and what every
     /// open song earns; on the right the songs with the most fame left to earn. Picking a song opens its
     /// setlist with that song selected. See docs/superpowers/specs/2026-12-15-career-fame-page-gig-report-design.md.
     /// </summary>
