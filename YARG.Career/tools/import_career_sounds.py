@@ -2,8 +2,8 @@
 
 Usage: python import_career_sounds.py <source dir> [<unity project dir>]
 
-Copies every .wav/.mp3/.ogg/.opus/.flac file from <source>/UI, <source>/failing and <source>/winning
-(folder names matched case-insensitively) to Assets/StreamingAssets/career/sounds/<UI|failing|winning>/,
+Copies every .wav/.mp3/.ogg/.opus/.flac file from <source>/UI, <source>/failing, <source>/winning and <source>/missing
+(folder names matched case-insensitively) to Assets/StreamingAssets/career/sounds/<UI|failing|winning|missing>/,
 keeping the file names. Existing files are overwritten; their .meta files are kept. A file replaces any
 same-named file with another sound extension (and its .meta); nothing else is deleted.
 Other files are listed as skipped. The game reads the sounds at runtime, so files can also be dropped
@@ -15,7 +15,7 @@ import shutil
 import sys
 from pathlib import Path
 
-FOLDERS = ("UI", "failing", "winning")
+FOLDERS = ("UI", "failing", "winning", "missing")
 EXTS = {".wav", ".mp3", ".ogg", ".opus", ".flac"}
 
 

@@ -4,6 +4,8 @@ using System.Linq;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using YARG.Assets.Script.Helpers;
+using YARG.Career;
+using YARG.Career.Story;
 using YARG.Core;
 using YARG.Core.Audio;
 using YARG.Core.Chart;
@@ -1044,9 +1046,15 @@ namespace YARG.Gameplay.Player
             {
                 SetStemMuteState(true);
 
+                // CAREER: every miss clanks in a career gig; YARG's own miss sound then stays quiet.
+                bool careerHandled = CareerSounds.PlayMiss(CareerMissKind);
+
                 if (LastCombo >= 10)
                 {
-                    GlobalAudioHandler.PlaySoundEffect(SfxSample.NoteMiss);
+                    if (!careerHandled)
+                    {
+                        GlobalAudioHandler.PlaySoundEffect(SfxSample.NoteMiss);
+                    }
                     CameraPositioner.Punch();
                 }
 
@@ -1059,8 +1067,18 @@ namespace YARG.Gameplay.Player
             LastCombo = Combo;
         }
 
+        /// <summary>CAREER: drums clack, everything else clanks.</summary>
+        private MissKind CareerMissKind => this is DrumsPlayer ? MissKind.Drums : MissKind.Guitar;
+
+        /// <summary>CAREER: true when the last overhit already played the career miss sound.</summary>
+        protected bool OverhitHandledByCareer { get; private set; }
+
         protected virtual void OnOverhit()
         {
+            OverhitHandledByCareer = !GameManager.IsSeekingReplay
+                && SettingsManager.Settings.OverstrumAndOverhitSoundEffects.Value
+                && CareerSounds.PlayMiss(CareerMissKind);
+
             if (IsFc)
             {
                 ComboMeter.SetFullCombo(false);

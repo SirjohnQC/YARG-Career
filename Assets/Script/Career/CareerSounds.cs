@@ -73,6 +73,10 @@ namespace YARG.Career
             {
                 Get("UI", name);
             }
+            foreach (var name in MissTakes())
+            {
+                Get("missing", name);
+            }
         }
 
         public static void Play(CareerSound sound)
@@ -145,6 +149,72 @@ namespace YARG.Career
             {
                 YargLogger.LogFormatWarning("Career: win sound skipped: {0}", e.Message);
                 return 0;
+            }
+        }
+
+        private static readonly MissSoundPicker MissPicker = new(new System.Random());
+        private static List<string> _missTakes;
+
+        /// <summary>The take names (no extension) in missing/, listed once.</summary>
+        private static List<string> MissTakes()
+        {
+            if (_missTakes != null)
+            {
+                return _missTakes;
+            }
+            _missTakes = new List<string>();
+            try
+            {
+                var dir = Path.Combine(Root, "missing");
+                if (Directory.Exists(dir))
+                {
+                    foreach (var file in Directory.GetFiles(dir))
+                    {
+                        string name = Path.GetFileNameWithoutExtension(file);
+                        if (IsSound(file) && (MissSoundPicker.IsMissTake(name, MissKind.Guitar)
+                            || MissSoundPicker.IsMissTake(name, MissKind.Drums)))
+                        {
+                            _missTakes.Add(name);
+                        }
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                YargLogger.LogFormatWarning("Career: miss sounds skipped: {0}", e.Message);
+            }
+            return _missTakes;
+        }
+
+        /// <summary>
+        /// The GH-style miss clank (or drum clack) in a career gig. True when career handled the miss (a take
+        /// played, or the 0.1 s throttle swallowed it), so the caller skips YARG's stock sound. False outside a
+        /// career gig or when there are no takes for this kind: YARG's own behaviour then stands.
+        /// </summary>
+        public static bool PlayMiss(MissKind kind)
+        {
+            try
+            {
+                if (!CareerSession.Active)
+                {
+                    return false;
+                }
+                var takes = MissTakes();
+                if (!MissPicker.HasTakes(kind, takes))
+                {
+                    return false;
+                }
+                var pick = MissPicker.Pick(kind, takes, Time.realtimeSinceStartupAsDouble);
+                if (pick != null)
+                {
+                    PlayFile("missing", pick);
+                }
+                return true;
+            }
+            catch (Exception e)
+            {
+                YargLogger.LogFormatWarning("Career: miss sound skipped: {0}", e.Message);
+                return false;
             }
         }
 

@@ -544,7 +544,7 @@ namespace YARG.Gameplay.Player
                 return;
             }
 
-            if (SettingsManager.Settings.OverstrumAndOverhitSoundEffects.Value)
+            if (SettingsManager.Settings.OverstrumAndOverhitSoundEffects.Value && !OverhitHandledByCareer)
             {
                 const int MIN = (int) SfxSample.Overstrum1;
                 const int MAX = (int) SfxSample.Overstrum4;
