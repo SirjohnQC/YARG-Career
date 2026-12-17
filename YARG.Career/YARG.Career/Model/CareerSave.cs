@@ -24,6 +24,11 @@ namespace YARG.Career.Model
         public JObject BossProgress = null;
         public DateTime CreatedAt;
 
+        // Gig look: built-in preset Guids; Guid.Empty = use the profile's own.
+        public Guid LookTheme;
+        public Guid LookColors;
+        public Guid LookCamera;
+
         /// <summary>Index of the last unlocked tier, or 0 if none are unlocked.</summary>
         [JsonIgnore]
         public int CurrentTierIndex

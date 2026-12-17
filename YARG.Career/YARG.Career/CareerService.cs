@@ -78,6 +78,8 @@ namespace YARG.Career
             return (CreateResult.Ok, save);
         }
 
+        public void Save(CareerSave s) => _store.Save(s);
+
         public async Task<StoryBeatResult> TellAsync(CareerSave s, StoryRequest r, CancellationToken ct)
         {
             if (r.Save == null)
