@@ -24,7 +24,7 @@ namespace YARG.Career.Menus
         private const float RowHeight = 80f;
         private const float RowGap = 4f;
         private const float RowsTop = 120f;
-        private const float WheelRows = 3;
+        private const int WheelRows = 3;
 
         protected override CareerTab? Tab => CareerTab.Band;
 
@@ -40,6 +40,7 @@ namespace YARG.Career.Menus
         private TextMeshProUGUI _members;
         private TextMeshProUGUI _empty;
         private TextMeshProUGUI _pageLine;
+        private TextMeshProUGUI _hint;
         private bool _rebinding;
 
         protected override void BuildContent(string title)
@@ -128,9 +129,9 @@ namespace YARG.Career.Menus
             GarageDays.At(_empty.rectTransform, 60, 300, 900, 160);
             _empty.gameObject.SetActive(false);
 
-            var hint = GarageDays.Hand(page, "Green: read again  ·  Left/Right: page", 24, GarageDays.Brown);
-            hint.alignment = TextAlignmentOptions.MidlineLeft;
-            GarageDays.At(hint.rectTransform, 60, 728, 900, 40);
+            _hint = GarageDays.Hand(page, "Green: read again  ·  Left/Right: page", 24, GarageDays.Brown);
+            _hint.alignment = TextAlignmentOptions.MidlineLeft;
+            GarageDays.At(_hint.rectTransform, 60, 728, 900, 40);
 
             UseStatusViews(null, null, null, null);
             Group.SelectionChanged += (selected, _) => OnRowSelected();
@@ -224,7 +225,7 @@ namespace YARG.Career.Menus
             {
                 return;
             }
-            _window.Scroll(-Math.Sign(deltaY) * (int) WheelRows);
+            _window.Scroll(-Math.Sign(deltaY) * WheelRows);
             Rebind();
         }
 
@@ -314,6 +315,7 @@ namespace YARG.Career.Menus
             }
 
             _empty.gameObject.SetActive(_messages.Count == 0);
+            _hint.gameObject.SetActive(_messages.Count > 0);
             int shown = Math.Min(PageSize, _messages.Count - _window.Top);
             _pageLine.text = _messages.Count > PageSize
                 ? $"{_window.Top + 1}–{_window.Top + shown} of {_messages.Count}"
