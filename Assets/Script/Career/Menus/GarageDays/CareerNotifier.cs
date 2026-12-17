@@ -126,7 +126,8 @@ namespace YARG.Career.Menus
         private static bool InCareerMenu()
         {
             return Active(CareerMenus.Slots) || Active(CareerMenus.TierMap) || Active(CareerMenus.Tier) ||
-                Active(CareerMenus.Fame) || Active(CareerMenus.SongPicker);
+                Active(CareerMenus.Fame) || Active(CareerMenus.SongPicker) || Active(CareerMenus.Band) ||
+                Active(CareerMenus.Settings);
         }
 
         private static bool Active(Component menu) => menu != null && menu.gameObject.activeInHierarchy;
@@ -135,7 +136,8 @@ namespace YARG.Career.Menus
         private static bool AnyMenuBusy()
         {
             return Busy(CareerMenus.Slots) || Busy(CareerMenus.NewCareer) || Busy(CareerMenus.TierMap) ||
-                Busy(CareerMenus.Tier) || Busy(CareerMenus.Fame) || Busy(CareerMenus.SongPicker);
+                Busy(CareerMenus.Tier) || Busy(CareerMenus.Fame) || Busy(CareerMenus.SongPicker) ||
+                Busy(CareerMenus.Band) || Busy(CareerMenus.Settings);
         }
 
         private static bool Busy(CareerMenuBase menu) => Active(menu) && menu.IsBusy;

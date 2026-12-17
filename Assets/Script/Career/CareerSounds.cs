@@ -22,6 +22,10 @@ namespace YARG.Career
         Tick,
         /// <summary>The tour bus pulling away to the next venue (CAREER).</summary>
         Bus,
+        /// <summary>Switching to the tab on the left (Yellow): a drum hit.</summary>
+        TabLeft,
+        /// <summary>Switching to the tab on the right (Blue): a different drum.</summary>
+        TabRight,
     }
 
     /// <summary>
@@ -46,6 +50,8 @@ namespace YARG.Career
             { CareerSound.PageTurn, "page_turn" },
             { CareerSound.Tick, "menu_tick" },
             { CareerSound.Bus, "bus_drive" },
+            { CareerSound.TabLeft, "tab_left" },
+            { CareerSound.TabRight, "tab_right" },
         };
 
         /// <summary>The line for a 5-star pass that is also a new high score (in winning/).</summary>

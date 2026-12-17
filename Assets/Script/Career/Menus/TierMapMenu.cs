@@ -46,6 +46,7 @@ namespace YARG.Career.Menus
         {
             _save = save;
             _selected = selected;
+            CareerMenus.TabSave = save;
             CareerStory.OpenCareer = save;
         }
 

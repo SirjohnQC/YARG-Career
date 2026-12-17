@@ -25,6 +25,8 @@ namespace YARG.Menu
             CareerTier,
             CareerFame, // CAREER: the fame page
             CareerSongPicker, // CAREER: pick your own songs
+            CareerBand, // CAREER: the band tab
+            CareerSettings, // CAREER: the career settings tab
         }
 
         /// <summary>
@@ -147,6 +149,24 @@ namespace YARG.Menu
             {
                 throw new InvalidOperationException($"Failed to open menu {newMenuEnum}.");
             }
+        }
+
+        // CAREER: swaps the top menu for another (career tabs) without showing the one below
+        public void ReplaceTop(Menu menu)
+        {
+            if (!_menus.TryGetValue(menu, out var newMenu))
+            {
+                throw new InvalidOperationException($"Failed to open menu {menu}.");
+            }
+
+            if (_openMenus.TryPop(out var currentMenuEnum) &&
+                _menus.TryGetValue(currentMenuEnum, out var currentMenu))
+            {
+                currentMenu.gameObject.SetActive(false);
+            }
+
+            newMenu.gameObject.SetActive(true);
+            _openMenus.Push(menu);
         }
 
         // Disables the current menu without popping it from the stack

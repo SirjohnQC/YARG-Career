@@ -5,6 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
+using YARG.Career.Model;
 using YARG.Career.Progression;
 using YARG.Core.Logging;
 using YARG.Localization;
@@ -26,6 +27,11 @@ namespace YARG.Career.Menus
         public static TierMenu Tier { get; private set; }
         public static FameMenu Fame { get; private set; }
         public static SongPickerMenu SongPicker { get; private set; }
+        public static BandMenu Band { get; private set; }
+        public static SettingsMenu Settings { get; private set; }
+
+        /// <summary>The career the tab pages show (set when the road map gets its save).</summary>
+        public static CareerSave TabSave { get; internal set; }
 
         public static bool Built { get; private set; }
 
@@ -56,6 +62,9 @@ namespace YARG.Career.Menus
             Tier = null;
             Fame = null;
             SongPicker = null;
+            Band = null;
+            Settings = null;
+            TabSave = null;
 
             try
             {
@@ -85,6 +94,8 @@ namespace YARG.Career.Menus
                 Tier = CreateMenu<TierMenu>(menuManager, MenuManager.Menu.CareerTier, "Gig");
                 Fame = CreateMenu<FameMenu>(menuManager, MenuManager.Menu.CareerFame, "Fame");
                 SongPicker = CreateMenu<SongPickerMenu>(menuManager, MenuManager.Menu.CareerSongPicker, "Songs");
+                Band = CreateMenu<BandMenu>(menuManager, MenuManager.Menu.CareerBand, "Band");
+                Settings = CreateMenu<SettingsMenu>(menuManager, MenuManager.Menu.CareerSettings, "Settings");
 
                 // Without the page turn the menus still switch, just instantly.
                 try
@@ -111,7 +122,7 @@ namespace YARG.Career.Menus
             catch (Exception e)
             {
                 YargLogger.LogException(e, "Career: failed to build the career menus; career mode is unavailable");
-                foreach (var menu in new Component[] { Slots, NewCareer, TierMap, Tier, Fame, SongPicker })
+                foreach (var menu in new Component[] { Slots, NewCareer, TierMap, Tier, Fame, SongPicker, Band, Settings })
                 {
                     if (menu != null)
                     {
@@ -124,6 +135,20 @@ namespace YARG.Career.Menus
                 Tier = null;
                 Fame = null;
                 SongPicker = null;
+                Band = null;
+                Settings = null;
+            }
+        }
+
+        /// <summary>The menu that shows a career tab.</summary>
+        public static MenuManager.Menu MenuFor(CareerTab tab)
+        {
+            switch (tab)
+            {
+                case CareerTab.Fame: return MenuManager.Menu.CareerFame;
+                case CareerTab.Band: return MenuManager.Menu.CareerBand;
+                case CareerTab.Settings: return MenuManager.Menu.CareerSettings;
+                default: return MenuManager.Menu.CareerTierMap;
             }
         }
 

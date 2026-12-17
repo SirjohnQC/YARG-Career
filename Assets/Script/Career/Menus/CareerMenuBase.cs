@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using YARG.Career.Progression;
 using YARG.Core.Input;
 using YARG.Core.Logging;
 using YARG.Menu;
@@ -48,6 +49,12 @@ namespace YARG.Career.Menus
 
         protected static MenuManager Manager => MenuManager.Instance;
 
+        /// <summary>The career tab this page is (it then gets the tab strip, counter and Yellow/Blue), or null.</summary>
+        protected virtual CareerTab? Tab => null;
+
+        /// <summary>The tab strip, on tab pages only.</summary>
+        protected CareerTabStrip Strip { get; private set; }
+
         /// <summary>This menu's navigation group (its focusable items, in order).</summary>
         protected NavigationGroup Group => _group;
 
@@ -56,6 +63,10 @@ namespace YARG.Career.Menus
             _group = group;
             _group.SelectionChanged += OnSelectionChanged;
             BuildContent(title);
+            if (Tab != null)
+            {
+                Strip = CareerTabStrip.Build(transform, to => SwitchTab(to));
+            }
         }
 
         /// <summary>
@@ -159,6 +170,7 @@ namespace YARG.Career.Menus
             Busy = false;
             BackCancelsBusy = false;
             Navigator.Instance.PushScheme(new NavigationScheme(BuildScheme(), AllowsMusicPlayer));
+            RefreshStrip();
             OnShown();
         }
 
@@ -199,7 +211,7 @@ namespace YARG.Career.Menus
 
         protected virtual List<NavigationScheme.Entry> BuildScheme()
         {
-            return new List<NavigationScheme.Entry>
+            var entries = new List<NavigationScheme.Entry>
             {
                 NavigationScheme.Entry.NavigateSelect,
                 new NavigationScheme.Entry(MenuAction.Up, "Menu.Common.Up",
@@ -210,6 +222,65 @@ namespace YARG.Career.Menus
                 new NavigationScheme.Entry(MenuAction.Orange, "Menu.Common.ReadNote",
                     () => CareerNotifier.Instance?.ReadLatest(), hide: true), // the card itself says "Orange: read"
             };
+            if (Tab != null)
+            {
+                entries.Add(new NavigationScheme.Entry(MenuAction.Yellow, "Menu.Common.PreviousTab", () => StepTab(false)));
+                entries.Add(new NavigationScheme.Entry(MenuAction.Blue, "Menu.Common.NextTab", () => StepTab(true)));
+            }
+            return entries;
+        }
+
+        // ---- Tabs ----
+
+        private static bool TabFameApplies => CareerMenus.TabSave != null && Fame.Applies(CareerMenus.TabSave);
+
+        /// <summary>Marks this page's tab on the strip and refreshes the counter (fame changes after gigs).</summary>
+        private void RefreshStrip()
+        {
+            if (Tab == null || Strip == null)
+            {
+                return;
+            }
+            var save = CareerMenus.TabSave;
+            bool fame = TabFameApplies;
+            string counter = save == null ? "" : CareerTabs.Counter(fame, Fame.BandFame(save), CareerProgress.TotalStars(save));
+            Strip.Show(Tab.Value, fame, counter);
+        }
+
+        private void StepTab(bool next)
+        {
+            if (Tab != null)
+            {
+                SwitchTab(CareerTabs.Neighbor(Tab.Value, next, TabFameApplies), next);
+            }
+        }
+
+        /// <summary>
+        /// Swaps this tab page for another one, with a drum hit and no page turn. Ignored while busy, while a dialog
+        /// shows or while a page turns. <paramref name="rightward"/> picks the drum (default: by tab order).
+        /// </summary>
+        protected void SwitchTab(CareerTab to, bool? rightward = null)
+        {
+            if (Tab == null || to == Tab.Value || Busy)
+            {
+                return;
+            }
+            if (DialogManager.Instance != null && DialogManager.Instance.IsDialogShowing)
+            {
+                return;
+            }
+            if (CareerPageTurn.Instance != null && CareerPageTurn.Instance.Turning)
+            {
+                return;
+            }
+
+            CareerSounds.Play((rightward ?? to > Tab.Value) ? CareerSound.TabRight : CareerSound.TabLeft);
+            // The road map keeps its own save and selection; Band and Settings read TabSave when shown.
+            if (to == CareerTab.Fame && CareerMenus.TabSave != null)
+            {
+                CareerMenus.Fame.SetContext(CareerMenus.TabSave);
+            }
+            Manager.ReplaceTop(CareerMenus.MenuFor(to));
         }
 
         /// <summary>

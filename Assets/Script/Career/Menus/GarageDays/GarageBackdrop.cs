@@ -14,6 +14,9 @@ namespace YARG.Career.Menus
 
         private RawImage _grain;
 
+        /// <summary>The chapter tag, top-right (tab pages set it and place their counter beside it).</summary>
+        public TextMeshProUGUI Chapter { get; private set; }
+
         public static GarageBackdrop Create(Transform parent, string chapter)
         {
             var rect = CareerMenus.NewRect("Backdrop", parent);
@@ -41,6 +44,7 @@ namespace YARG.Career.Menus
 
             // Chapter tag, e.g. "01 / THE BEGINNING" (rich text allowed).
             var tag = GarageDays.Text("Chapter", rect, GarageDays.TitleFont, 40, GarageDays.Paper);
+            backdrop.Chapter = tag;
             tag.text = chapter;
             tag.fontStyle = FontStyles.Italic;
             tag.characterSpacing = 6;
