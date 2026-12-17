@@ -47,15 +47,36 @@ namespace YARG.Career.UnitTests.Setlist
         }
 
         [Test]
-        public void Build_RampHolds_MaxScoreOfTierK_LessOrEqual_MinScoreOfTierKPlus1()
+        public void Build_LooseRamp_AverageRises_AndNoSongJumpsTwoVenues()
         {
             var tiers = SetlistBuilder.Build(Songs(60), Defs(), 7);
             for (int k = 0; k < tiers.Count - 1; k++)
             {
+                Assert.That(All(new[] { tiers[k] }).Average(s => s.DifficultyScore),
+                    Is.LessThan(All(new[] { tiers[k + 1] }).Average(s => s.DifficultyScore)));
+            }
+            for (int k = 0; k < tiers.Count - 2; k++)
+            {
                 var max = All(new[] { tiers[k] }).Max(s => s.DifficultyScore);
-                var min = All(new[] { tiers[k + 1] }).Min(s => s.DifficultyScore);
+                var min = All(new[] { tiers[k + 2] }).Min(s => s.DifficultyScore);
                 Assert.That(max, Is.LessThanOrEqualTo(min));
             }
+        }
+
+        [Test]
+        public void Build_FirstVenue_VariesAcrossSeeds_EvenWhenEverySongIsUsed()
+        {
+            // 15 picked songs = 3 venues, so every song is used; only the slices can vary.
+            var firstVenueSongs = new HashSet<string>();
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var garage = SetlistBuilder.Build(Songs(15), Defs(), seed)[0];
+                foreach (var s in All(new[] { garage }))
+                {
+                    firstVenueSongs.Add(s.SongHash);
+                }
+            }
+            Assert.That(firstVenueSongs.Count, Is.GreaterThan(5)); // was always the same 5
         }
 
         [Test]
@@ -119,6 +140,9 @@ namespace YARG.Career.UnitTests.Setlist
 
         private static int IndexOf(List<ScoredSong> songs, string hash) => songs.FindIndex(x => x.Hash == hash);
 
+        private static HashSet<string> Pool(List<ScoredSong> songs, int seed, int tier, int tierCount) =>
+            SetlistBuilder.TierPool(songs, seed, tier, tierCount).Select(x => x.Hash).ToHashSet();
+
         [Test]
         public void ReplaceMissing_SwapsUnpassedSongFromSameBucket_LeavesPassedSongAlone()
         {
@@ -141,8 +165,8 @@ namespace YARG.Career.UnitTests.Setlist
             Assert.That(tier.Songs.Any(s => s.SongHash == missingUnpassed), Is.False);
             Assert.That(tier.Songs.Count, Is.EqualTo(4));
             Assert.That(tier.Songs.Select(s => s.DifficultyScore), Is.Ordered);
-            // Tier index 2 of 8 over 60 songs: bucket is [60*2/8, 60*3/8) = [15, 22).
-            Assert.That(tier.Songs.Concat(new[] { tier.Encore }).All(s => IndexOf(songs, s.SongHash) >= 15 && IndexOf(songs, s.SongHash) < 22), Is.True);
+            var pool = Pool(songs, save.Seed, 2, 8);
+            Assert.That(tier.Songs.Concat(new[] { tier.Encore }).All(s => pool.Contains(s.SongHash)), Is.True);
             Assert.That(All(save.Tiers).Select(s => s.SongHash).Distinct().Count(), Is.EqualTo(40));
         }
         [Test]
@@ -151,7 +175,7 @@ namespace YARG.Career.UnitTests.Setlist
             var songs = Songs(60);
             var save = new CareerSave { Seed = 4 };
             save.Tiers = SetlistBuilder.Build(songs, Defs(), save.Seed);
-            var tier = save.Tiers[5]; // bucket [37, 45)
+            var tier = save.Tiers[5];
             string oldEncore = tier.Encore.SongHash;
             var lib = new HashSet<string>(songs.Select(s => s.Hash));
             lib.Remove(oldEncore);
@@ -160,8 +184,7 @@ namespace YARG.Career.UnitTests.Setlist
 
             Assert.That(replaced, Is.EqualTo(1));
             Assert.That(tier.Encore.SongHash, Is.Not.EqualTo(oldEncore));
-            int idx = IndexOf(songs, tier.Encore.SongHash);
-            Assert.That(idx, Is.InRange(37, 44));
+            Assert.That(Pool(songs, save.Seed, 5, 8).Contains(tier.Encore.SongHash), Is.True);
             Assert.That(All(save.Tiers).Select(s => s.SongHash).Distinct().Count(), Is.EqualTo(40));
         }
 
@@ -189,9 +212,9 @@ namespace YARG.Career.UnitTests.Setlist
             var songs = Songs(60);
             var save = new CareerSave { Seed = 4 };
             save.Tiers = SetlistBuilder.Build(songs, Defs(), save.Seed);
-            var tier = save.Tiers[2]; // bucket [15, 22): 5 used, 2 unused
+            var tier = save.Tiers[2]; // a pool of 7: 5 used, 2 unused
             var used = All(save.Tiers).Select(s => s.SongHash).ToHashSet();
-            var unused = songs.GetRange(15, 7).Select(s => s.Hash).Where(h => !used.Contains(h)).ToList();
+            var unused = SetlistBuilder.TierPool(songs, save.Seed, 2, 8).Select(s => s.Hash).Where(h => !used.Contains(h)).ToList();
             Assert.That(unused.Count, Is.EqualTo(2));
             string missing = tier.Songs[0].SongHash;
             var lib = new HashSet<string>(songs.Select(s => s.Hash));
@@ -235,7 +258,7 @@ namespace YARG.Career.UnitTests.Setlist
         {
             var songs = Songs(60);
             var save = RerollSave(songs);
-            var tier = save.Tiers[2]; // bucket [15, 22)
+            var tier = save.Tiers[2];
             var slot = tier.Songs[1];
             string old = slot.SongHash;
             var lib = new HashSet<string>(songs.Select(x => x.Hash));
@@ -243,9 +266,27 @@ namespace YARG.Career.UnitTests.Setlist
             Assert.That(SetlistBuilder.Reroll(save, 2, slot, lib, songs, new Random(1)), Is.True);
 
             Assert.That(slot.SongHash, Is.Not.EqualTo(old));
-            Assert.That(IndexOf(songs, slot.SongHash), Is.InRange(15, 21));
+            Assert.That(Pool(songs, save.Seed, 2, 8).Contains(slot.SongHash), Is.True);
             Assert.That(All(save.Tiers).Select(x => x.SongHash).Distinct().Count(), Is.EqualTo(40));
-            Assert.That(tier.Songs.Select(x => x.DifficultyScore), Is.Ordered);
+        }
+
+        [Test]
+        public void Reroll_FirstSong_StaysInItsSpot()
+        {
+            var songs = Songs(60);
+            var save = RerollSave(songs);
+            var tier = save.Tiers[0];
+            var others = tier.Songs.Skip(1).Select(x => x.SongHash).ToList();
+            var lib = new HashSet<string>(songs.Select(x => x.Hash));
+
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var fresh = RerollSave(songs);
+                var first = fresh.Tiers[0].Songs[0];
+                Assert.That(SetlistBuilder.Reroll(fresh, 0, first, lib, songs, new Random(seed)), Is.True);
+                Assert.That(fresh.Tiers[0].Songs[0], Is.SameAs(first));
+                Assert.That(fresh.Tiers[0].Songs.Skip(1).Select(x => x.SongHash), Is.EqualTo(others));
+            }
         }
 
         [Test]

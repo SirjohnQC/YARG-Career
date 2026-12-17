@@ -10,7 +10,7 @@ namespace YARG.Career.Setlist
     {
         public static List<CareerTier> Build(IReadOnlyList<ScoredSong> eligible, IReadOnlyList<TierDefinition> defs, int seed)
         {
-            var sorted = Prepare(eligible);
+            var sorted = Loosen(Prepare(eligible), seed);
             int tierCount = TierLayout.TierCount(sorted.Count);
             var result = new List<CareerTier>();
             if (tierCount == 0)
@@ -60,7 +60,7 @@ namespace YARG.Career.Setlist
                 return 0;
             }
 
-            var sorted = Prepare(eligible);
+            var sorted = Loosen(Prepare(eligible), save.Seed);
             var used = UsedHashes(save);
 
             int replaced = 0;
@@ -123,8 +123,7 @@ namespace YARG.Career.Setlist
                 return false;
             }
 
-            var sorted = Prepare(eligible);
-            var pick = PickCandidate(Bucket(sorted, tierIndex, save.Tiers.Count), UsedHashes(save), libraryHashes, rng);
+            var pick = PickCandidate(TierPool(eligible, save.Seed, tierIndex, save.Tiers.Count), UsedHashes(save), libraryHashes, rng);
             if (pick == null)
             {
                 return false;
@@ -142,9 +141,53 @@ namespace YARG.Career.Setlist
 
             Overwrite(slot, pick);
             slot.Passed = false;
-            slot.Rerolled = true;
-            tier.Songs = tier.Songs.OrderBy(s => s.DifficultyScore).ToList();
+            slot.Rerolled = true; // the new song keeps the old one's spot in the list
             return true;
+        }
+
+        /// <summary>The songs venue <paramref name="tierIndex"/> draws from: its slice of the loosened difficulty order.</summary>
+        public static List<ScoredSong> TierPool(IReadOnlyList<ScoredSong> eligible, int seed, int tierIndex, int tierCount)
+        {
+            return Bucket(Loosen(Prepare(eligible), seed), tierIndex, tierCount);
+        }
+
+        /// <summary>
+        /// Shuffles the difficulty order a little, so the venues' slices overlap: each song moves by less than half a
+        /// venue's slice. Venues still get harder on average, and a song never lands two venues away from its own.
+        /// The shift per song comes from the seed and the song's hash, so it is the same every time for a career.
+        /// </summary>
+        private static List<ScoredSong> Loosen(List<ScoredSong> sorted, int seed)
+        {
+            int tierCount = TierLayout.TierCount(sorted.Count);
+            if (tierCount == 0)
+            {
+                return sorted;
+            }
+            double slice = (double) sorted.Count / tierCount;
+            return sorted
+                .Select((s, rank) => (Song: s, Key: rank + (Jitter(seed, s.Hash) - 0.5) * slice * 0.98))
+                .OrderBy(x => x.Key)
+                .ThenBy(x => x.Song.Hash, StringComparer.Ordinal)
+                .Select(x => x.Song)
+                .ToList();
+        }
+
+        /// <summary>A stable number in [0, 1) from the seed and a song hash (FNV-1a; string.GetHashCode is not stable).</summary>
+        private static double Jitter(int seed, string hash)
+        {
+            unchecked
+            {
+                uint h = 2166136261u ^ (uint) seed;
+                h *= 16777619u;
+                foreach (char c in hash)
+                {
+                    h = (h ^ c) * 16777619u;
+                }
+                h ^= h >> 15;
+                h *= 2246822519u;
+                h ^= h >> 13;
+                return h / 4294967296.0;
+            }
         }
 
         private static HashSet<string> UsedHashes(CareerSave save)
