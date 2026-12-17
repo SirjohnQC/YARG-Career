@@ -45,17 +45,15 @@ namespace YARG.Career.Story
                 sb.AppendLine("Band: not yet formed (no origin or members decided).");
             }
 
-            if (story.Cast.Count > 0)
+            // The manager is fixed; an older save's AI-made band manager is left out so the story never names two.
+            sb.AppendLine("Cast:");
+            sb.AppendLine("- " + StoryManager.Name + " (the band's manager): " + StoryManager.Description);
+            foreach (var c in story.Cast)
             {
-                sb.AppendLine("Cast:");
-                foreach (var c in story.Cast)
+                if (!StoryManager.IsBandManager(c.Role))
                 {
                     sb.AppendLine("- " + c.Name + " (" + c.Role + "): " + c.Description);
                 }
-            }
-            else
-            {
-                sb.AppendLine("Cast: none yet.");
             }
 
             sb.AppendLine("Story so far: " + (string.IsNullOrWhiteSpace(story.Summary) ? "nothing yet." : story.Summary));
@@ -95,12 +93,10 @@ namespace YARG.Career.Story
             return (SystemPrompt, sb.ToString());
         }
 
-        /// <summary>The first cast member whose role mentions "manager", else "your manager".</summary>
+        /// <summary>The band's manager: always <see cref="StoryManager.Name"/>, whatever an older save's cast says.</summary>
         public static string ManagerName(CareerSave? save)
         {
-            var manager = save?.Story?.Cast?.FirstOrDefault(c => c?.Role != null
-                && c.Role.IndexOf("manager", System.StringComparison.OrdinalIgnoreCase) >= 0 && !string.IsNullOrWhiteSpace(c.Name));
-            return manager != null ? manager.Name.Trim() : "your manager";
+            return StoryManager.Name;
         }
 
         public static string Capitalize(string text)
@@ -147,7 +143,8 @@ namespace YARG.Career.Story
             {
                 case StoryBeatKind.CareerIntro:
                     return "Task: Write the career intro. Invent the band's origin and members and " +
-                        "return them in \"band\". In \"newCast\" you MUST introduce a manager and a rival band.";
+                        "return them in \"band\". " + StoryManager.Name + " is the band's manager and is already in the cast. " +
+                        "In \"newCast\" you MUST introduce a rival band; never introduce another manager.";
                 case StoryBeatKind.TierIntro:
                     return "Task: Write the intro for tonight's show at this venue. \"band\" and \"summary\" must be null.";
                 case StoryBeatKind.SongReaction:

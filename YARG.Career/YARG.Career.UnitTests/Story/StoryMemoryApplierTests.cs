@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using NUnit.Framework;
 using YARG.Career.Model;
@@ -7,6 +8,22 @@ namespace YARG.Career.UnitTests.Story
 {
     public class StoryMemoryApplierTests
     {
+        [Test]
+        public void Apply_SkipsNewBandManager_KeepsRivalManager()
+        {
+            var save = new CareerSave();
+            StoryMemoryApplier.Apply(save, new StoryRequest { Kind = StoryBeatKind.CareerIntro }, new StoryBeatResult
+            {
+                Text = "t",
+                NewCast = new List<CastMember>
+                {
+                    new CastMember { Name = "Samantha", Role = "Manager" },
+                    new CastMember { Name = "Moe", Role = "Rival band's manager" },
+                },
+            });
+            Assert.That(save.Story.Cast.Select(c => c.Name), Is.EqualTo(new[] { "Moe" }));
+        }
+
         [Test]
         public void Apply_DedupesCastByName()
         {

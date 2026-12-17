@@ -22,9 +22,9 @@ namespace YARG.Career.Story
                 foreach (var c in r.NewCast)
                 {
                     string name = c == null ? null : StoryLimits.Clean(c.Name, StoryLimits.CastName);
-                    if (name == null)
+                    if (name == null || StoryManager.IsBandManager(c.Role))
                     {
-                        continue;
+                        continue; // the band's manager is fixed (StoryManager)
                     }
                     if (story.Cast.Count >= StoryLimits.MaxCast)
                     {

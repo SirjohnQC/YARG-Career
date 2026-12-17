@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using YARG.Career.Model;
 using YARG.Career.Story;
@@ -13,7 +14,8 @@ namespace YARG.Career.UnitTests.Story
             var r = await new TemplateStoryWriter().WriteAsync(req, CancellationToken.None);
             Assert.That(r.FromFallback, Is.True);
             Assert.That(r.Text, Does.Contain("The Testers"));
-            Assert.That(r.NewCast.Select(c => c.Role.ToLowerInvariant()), Does.Contain("manager"));
+            Assert.That(r.Text, Does.Contain("Rick Rude"));
+            Assert.That(r.NewCast.Any(c => StoryManager.IsBandManager(c.Role)), Is.False);
             Assert.That(r.NewCast.Select(c => c.Role.ToLowerInvariant()), Does.Contain("rival"));
             foreach (var c in r.NewCast)
             {
@@ -120,16 +122,16 @@ namespace YARG.Career.UnitTests.Story
             var save = FameSave(YARG.Core.Difficulty.Medium, 2f, "Sal Moreno");
             var r = await new TemplateStoryWriter().WriteAsync(
                 new StoryRequest { Kind = StoryBeatKind.ManagerWall, Save = save, TierIndex = 1 }, CancellationToken.None);
-            Assert.That(r.Text, Is.EqualTo("Sal Moreno hangs up and shakes their head. \"Venue B says you're not ready. Go back and tighten up those sets.\""));
+            Assert.That(r.Text, Is.EqualTo("Rick Rude hangs up and shakes his head. \"Venue B says you're not ready. Go back and tighten up those sets.\""));
         }
 
         [Test]
-        public async Task Template_ManagerCallback_ExactText_NoManagerFallsBack()
+        public async Task Template_ManagerCallback_ExactText_AlwaysRickRude()
         {
             var save = FameSave(YARG.Core.Difficulty.Medium, 5f);
             var r = await new TemplateStoryWriter().WriteAsync(
                 new StoryRequest { Kind = StoryBeatKind.ManagerCallback, Save = save, TierIndex = 1 }, CancellationToken.None);
-            Assert.That(r.Text, Is.EqualTo("Your manager bursts in waving the phone. \"Venue B called back. You're booked!\""));
+            Assert.That(r.Text, Is.EqualTo("Rick Rude bursts in waving the phone. \"Venue B called back. You're booked!\""));
         }
     }
 }

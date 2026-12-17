@@ -25,7 +25,7 @@ namespace YARG.Career.UnitTests.Story
             var s = StorySchema.For(StoryBeatKind.CareerIntro);
             Assert.That((string?) s["type"], Is.EqualTo("object"));
             Assert.That(Required(s["required"]), Is.EquivalentTo(new[] { "text", "newCast", "band" }));
-            Assert.That((int) s["properties"]!["newCast"]!["minItems"]!, Is.EqualTo(2));
+            Assert.That((int) s["properties"]!["newCast"]!["minItems"]!, Is.EqualTo(1)); // the rival; the manager is fixed
             AssertCastItem(s["properties"]!["newCast"]);
             var band = s["properties"]!["band"]!;
             Assert.That(Required(band["required"]), Is.EquivalentTo(new[] { "origin", "members" }));

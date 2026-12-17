@@ -151,16 +151,38 @@ namespace YARG.Career.UnitTests.Story
             Assert.That(gap, Is.GreaterThan(0));
             Assert.That(user, Does.Contain("(Venue B) won't book them yet"));
             Assert.That(user, Does.Contain("about " + gap + " more fame"));
-            Assert.That(user, Does.Contain("Sal Moreno"));
+            Assert.That(user, Does.Contain("Task: Rick Rude tells"));
+            Assert.That(user, Does.Not.Contain("Sal Moreno")); // an old save's AI-made manager is ignored
         }
 
         [Test]
-        public void ManagerCallback_NamesVenue_FallsBackToYourManager()
+        public void Prompt_CastAlwaysListsRickRude_AndDropsOtherBandManagers()
+        {
+            var save = FameSave(YARG.Core.Difficulty.Medium, 3f, "Samantha Slays");
+            save.Story.Cast.Add(new CastMember { Name = "Moe", Role = "rival band manager", Description = "d" });
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.TierIntro, Save = save, TierIndex = 0 });
+            Assert.That(user, Does.Contain("- Rick Rude (the band's manager)"));
+            Assert.That(user, Does.Not.Contain("Samantha Slays"));
+            Assert.That(user, Does.Contain("Moe (rival band manager)"));
+        }
+
+        [Test]
+        public void Prompt_CareerIntro_AsksForRivalOnly_NeverAnotherManager()
+        {
+            var save = new CareerSave { BandName = "B" };
+            var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.CareerIntro, Save = save, TierIndex = 0 });
+            Assert.That(user, Does.Contain("- Rick Rude (the band's manager)"));
+            Assert.That(user, Does.Contain("MUST introduce a rival band"));
+            Assert.That(user, Does.Contain("never introduce another manager"));
+        }
+
+        [Test]
+        public void ManagerCallback_NamesVenue_AndRickRude()
         {
             var save = FameSave(YARG.Core.Difficulty.Medium, 5f);
             var (_, user) = StoryPromptBuilder.Build(new StoryRequest { Kind = StoryBeatKind.ManagerCallback, Save = save, TierIndex = 1 });
             Assert.That(user, Does.Contain("Venue B"));
-            Assert.That(user, Does.Contain("Task: Your manager tells"));
+            Assert.That(user, Does.Contain("Task: Rick Rude tells"));
             Assert.That(user, Does.Contain("booked"));
         }
     }

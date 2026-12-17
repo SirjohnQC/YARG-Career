@@ -37,14 +37,8 @@ namespace YARG.Career.Story
             {
                 case StoryBeatKind.CareerIntro:
                     result.Text = $"{band} piles into a rusty van with three amps and a dream. " +
-                                  "Your new manager, Sal Moreno, swears the big time is one good gig away, " +
+                                  "Your new manager, " + StoryManager.Name + ", swears the big time is one good gig away, " +
                                   "while rivals Neon Static are already packing the best venues in town. Time to plug in.";
-                    result.NewCast.Add(new CastMember
-                    {
-                        Name = StoryLimits.Clean("Sal Moreno", StoryLimits.CastName),
-                        Role = StoryLimits.Clean("Manager", StoryLimits.CastRole),
-                        Description = StoryLimits.Clean("A fast-talking promoter with a pager and big plans.", StoryLimits.CastDescription),
-                    });
                     result.NewCast.Add(new CastMember
                     {
                         Name = StoryLimits.Clean("Neon Static", StoryLimits.CastName),
@@ -78,7 +72,7 @@ namespace YARG.Career.Story
                 {
                     string next = Or(tier?.Name, "The next venue");
                     result.Text = StoryPromptBuilder.Capitalize(StoryPromptBuilder.ManagerName(save)) +
-                        $" hangs up and shakes their head. \"{next} says you're not ready. Go back and tighten up those sets.\"";
+                        $" hangs up and shakes his head. \"{next} says you're not ready. Go back and tighten up those sets.\"";
                     break;
                 }
                 case StoryBeatKind.ManagerCallback:

@@ -11,7 +11,7 @@ namespace YARG.Career.Story
             var properties = new JObject
             {
                 ["text"] = Str(),
-                ["newCast"] = CastArray(kind == StoryBeatKind.CareerIntro ? 2 : 0),
+                ["newCast"] = CastArray(kind == StoryBeatKind.CareerIntro ? 1 : 0),
             };
             var required = new JArray("text");
 

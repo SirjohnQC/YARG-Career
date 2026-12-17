@@ -110,10 +110,10 @@ namespace YARG.Career.UnitTests.Story
         public void Title_ManagerBeatsUseManagerName()
         {
             var save = TwoTiers();
-            Assert.That(StoryNotes.Title(save, StoryBeatKind.ManagerCallback, 1), Is.EqualTo("Vinnie"));
-            Assert.That(StoryNotes.Title(save, StoryBeatKind.SongReaction, 0), Is.EqualTo("Vinnie"));
-            Assert.That(StoryNotes.Title(save, StoryBeatKind.ManagerWall, 1), Is.EqualTo("Vinnie"));
-            Assert.That(StoryNotes.Title(save, StoryBeatKind.EncoreIntro, 0), Is.EqualTo("Vinnie"));
+            Assert.That(StoryNotes.Title(save, StoryBeatKind.ManagerCallback, 1), Is.EqualTo("Rick Rude"));
+            Assert.That(StoryNotes.Title(save, StoryBeatKind.SongReaction, 0), Is.EqualTo("Rick Rude"));
+            Assert.That(StoryNotes.Title(save, StoryBeatKind.ManagerWall, 1), Is.EqualTo("Rick Rude"));
+            Assert.That(StoryNotes.Title(save, StoryBeatKind.EncoreIntro, 0), Is.EqualTo("Rick Rude"));
         }
     }
 }
