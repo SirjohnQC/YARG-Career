@@ -64,6 +64,7 @@ namespace YARG.Career.Menus
             _notesControl.OnConfirm = () => Guarded(() => ChangeNotes(1));
             _notesControl.OnLeft = () => Guarded(() => ChangeNotes(-1));
             _notesControl.OnRight = () => Guarded(() => ChangeNotes(1));
+            _laneControl.OnConfirm = () => Guarded(() => ChangeLane(1));
             _laneControl.OnLeft = () => Guarded(() => ChangeLane(-1));
             _laneControl.OnRight = () => Guarded(() => ChangeLane(1));
 

@@ -87,7 +87,15 @@ namespace YARG.Career.Menus
             _managerNote.gameObject.SetActive(false);
             UseStatusViews(status, null, null, noteText);
 
-            Group.SelectionChanged += (selected, _) => ShowVenue(selected);
+            Group.SelectionChanged += (selected, _) =>
+            {
+                int index = selected == null ? -1 : _pins.IndexOf(selected as GarageControl);
+                if (index >= 0)
+                {
+                    _selected = index;
+                }
+                ShowVenue(selected);
+            };
         }
 
         protected override List<NavigationScheme.Entry> BuildScheme()

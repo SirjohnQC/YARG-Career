@@ -29,6 +29,7 @@ namespace YARG.Career.Menus
         protected override CareerTab? Tab => CareerTab.Band;
 
         private CareerSave _save;
+        private int _beatCount = -1;
         private IReadOnlyList<BandLogEntry> _messages = Array.Empty<BandLogEntry>();
         private ListWindow _window = new ListWindow(PageSize);
 
@@ -152,9 +153,35 @@ namespace YARG.Career.Menus
         protected override void OnShown()
         {
             _save = CareerMenus.TabSave;
-            _messages = _save == null ? Array.Empty<BandLogEntry>() : BandLog.Messages(_save);
-            ShowBand();
             _window = new ListWindow(PageSize);
+            ShowBand();
+            if (_save?.Story != null)
+            {
+                RebuildMessages();
+            }
+            else
+            {
+                _beatCount = -1;
+                _messages = Array.Empty<BandLogEntry>();
+                _window.SetCount(0);
+                Rebind();
+            }
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            // A manager note can land while this tab is open: rebuild the list when the story grows.
+            if (_save?.Story != null && !Busy && _save.Story.Beats.Count != _beatCount)
+            {
+                RebuildMessages();
+            }
+        }
+
+        private void RebuildMessages()
+        {
+            _beatCount = _save.Story.Beats.Count;
+            _messages = BandLog.Messages(_save);
             _window.SetCount(_messages.Count);
             Rebind();
         }

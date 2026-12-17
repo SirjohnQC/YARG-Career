@@ -197,7 +197,7 @@ namespace YARG.Career.Menus
             _cts = null;
         }
 
-        private void Update()
+        protected virtual void Update()
         {
             if (_progressRoot != null && _progressFill != null && _progressRoot.gameObject.activeSelf)
             {
@@ -262,6 +262,10 @@ namespace YARG.Career.Menus
         protected void SwitchTab(CareerTab to, bool? rightward = null)
         {
             if (Tab == null || to == Tab.Value || Busy)
+            {
+                return;
+            }
+            if (to == CareerTab.Fame && !TabFameApplies)
             {
                 return;
             }
