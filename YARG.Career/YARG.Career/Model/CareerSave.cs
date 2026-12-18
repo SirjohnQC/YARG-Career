@@ -29,6 +29,15 @@ namespace YARG.Career.Model
         public Guid LookColors;
         public Guid LookCamera;
 
+        /// <summary>The career pack this career was built from; null = a stock (random setlist) career.</summary>
+        public string? PackName;
+
+        /// <summary>File name of the pack, for re-matching songs on load.</summary>
+        public string? PackFile;
+
+        [JsonIgnore]
+        public bool IsPack => PackName != null;
+
         /// <summary>Index of the last unlocked tier, or 0 if none are unlocked.</summary>
         [JsonIgnore]
         public int CurrentTierIndex

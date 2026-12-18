@@ -40,12 +40,14 @@ namespace YARG.Career.Progression
     {
         public static bool IsEncoreUnlocked(CareerTier t)
         {
-            return t.EncoreKeptOpen || (t.Songs.Count > 0 && t.Songs.All(s => s.Passed));
+            // A pack spot the player lacks (not installed) never blocks the encore.
+            return t.EncoreKeptOpen || (t.Songs.Count > 0 && t.Songs.Where(s => s.IsInstalled).All(s => s.Passed));
         }
 
         public static bool IsTierComplete(CareerTier t)
         {
-            return t.CompletedKept || (IsEncoreUnlocked(t) && t.Encore != null && t.Encore.Passed);
+            // A missing pack encore counts as done once the encore would be open.
+            return t.CompletedKept || (IsEncoreUnlocked(t) && t.Encore != null && (t.Encore.Passed || !t.Encore.IsInstalled));
         }
 
         public static int TotalStars(CareerSave s)
@@ -87,6 +89,10 @@ namespace YARG.Career.Progression
 
         public static AttemptOutcome Record(CareerSave save, AttemptRecord a)
         {
+            if (string.IsNullOrEmpty(a.SongHash))
+            {
+                throw new ArgumentException("An attempt needs a song hash; missing pack spots cannot be played.", nameof(a));
+            }
             if (a.TierIndex < 0 || a.TierIndex >= save.Tiers.Count)
             {
                 throw new ArgumentException($"Unknown tier index {a.TierIndex}.", nameof(a));
@@ -136,8 +142,13 @@ namespace YARG.Career.Progression
             song.BestExactStars = Math.Max(song.BestExactStars, a.ExactStars);
             song.BestAccuracy = Math.Max(song.BestAccuracy, a.Accuracy);
 
-            if (a.IsEncore && !wasPassed && !tierWasComplete)
+            // First completion: the encore's first pass, or the last installed song of a venue whose encore is missing.
+            if (!tierWasComplete && IsTierComplete(tier))
             {
+                if (!tier.Encore.IsInstalled)
+                {
+                    tier.CompletedKept = true;
+                }
                 int next = a.TierIndex + 1;
                 if (next >= save.Tiers.Count)
                 {
@@ -148,6 +159,10 @@ namespace YARG.Career.Progression
                     return new AttemptOutcome(ProgressEvent.TierCompleted, FameEvent.Wall);
                 }
                 save.Tiers[next].Unlocked = true;
+                if (save.IsPack)
+                {
+                    Settle(save);
+                }
                 return new AttemptOutcome(ProgressEvent.TierCompleted);
             }
 
@@ -161,10 +176,39 @@ namespace YARG.Career.Progression
                 if (waiting >= 0 && Fame.BandFame(save) >= Fame.Required(save, waiting))
                 {
                     save.Tiers[waiting].Unlocked = true;
+                    if (save.IsPack)
+                    {
+                        Settle(save);
+                    }
                     return new AttemptOutcome(progress, FameEvent.Reached, waiting);
                 }
             }
             return new AttemptOutcome(progress);
+        }
+
+        /// <summary>
+        /// Pack careers: opens each locked venue that follows an open, complete one (a venue with nothing
+        /// installed is complete at once), while fame allows. One pass in order, so it cascades. Silent; returns the count opened.
+        /// </summary>
+        public static int Settle(CareerSave save)
+        {
+            int opened = 0;
+            for (int i = 0; i + 1 < save.Tiers.Count; i++)
+            {
+                var tier = save.Tiers[i];
+                var next = save.Tiers[i + 1];
+                if (!tier.Unlocked || next.Unlocked || !IsTierComplete(tier))
+                {
+                    continue;
+                }
+                if (Fame.Applies(save) && Fame.BandFame(save) < Fame.Required(save, i + 1))
+                {
+                    continue;
+                }
+                next.Unlocked = true;
+                opened++;
+            }
+            return opened;
         }
     }
 }

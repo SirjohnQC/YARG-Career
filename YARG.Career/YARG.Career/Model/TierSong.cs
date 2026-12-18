@@ -1,3 +1,7 @@
+using System.Collections.Generic;
+using Newtonsoft.Json;
+using YARG.Career.Packs;
+
 namespace YARG.Career.Model
 {
     public class TierSong
@@ -16,5 +20,12 @@ namespace YARG.Career.Model
 
         /// <summary>True once this setlist spot has used its one reroll.</summary>
         public bool Rerolled;
+
+        /// <summary>A pack spot's accepted spellings, for re-matching; null on non-pack saves.</summary>
+        public List<PackSpelling>? Spellings;
+
+        /// <summary>False for a pack spot whose song the player does not have (SongHash is "").</summary>
+        [JsonIgnore]
+        public bool IsInstalled => !string.IsNullOrEmpty(SongHash);
     }
 }

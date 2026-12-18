@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using YARG.Career.Model;
 using CoreDifficulty = YARG.Core.Difficulty;
 
@@ -58,13 +59,15 @@ namespace YARG.Career.Progression
             return save != null && save.Difficulty >= CoreDifficulty.Medium;
         }
 
-        /// <summary>Fame needed to get booked at <paramref name="tierIndex"/>: a 3.5-star average over every song before it.</summary>
+        /// <summary>Fame needed to get booked at <paramref name="tierIndex"/>: a 3.5-star average over every installed song before it.</summary>
         public static int Required(CareerSave save, int tierIndex)
         {
             int songs = 0;
             for (int i = 0; i < tierIndex && i < save.Tiers.Count; i++)
             {
-                songs += save.Tiers[i].Songs.Count + (save.Tiers[i].Encore != null ? 1 : 0);
+                // Only installed spots: a pack song the player lacks cannot earn fame.
+                var tier = save.Tiers[i];
+                songs += tier.Songs.Count(s => s.IsInstalled) + (tier.Encore != null && tier.Encore.IsInstalled ? 1 : 0);
             }
             return (int) Math.Round(Curve(TargetStars) * songs, MidpointRounding.AwayFromZero);
         }

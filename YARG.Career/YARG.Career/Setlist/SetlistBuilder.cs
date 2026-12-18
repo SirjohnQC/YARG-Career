@@ -104,10 +104,10 @@ namespace YARG.Career.Setlist
             return replaced;
         }
 
-        /// <summary>True while this setlist spot still has its one reroll.</summary>
+        /// <summary>True while this setlist spot still has its one reroll. Pack careers never reroll.</summary>
         public static bool CanReroll(CareerSave save, int tierIndex, TierSong slot)
         {
-            return slot != null && !slot.Rerolled && tierIndex >= 0 && tierIndex < save.Tiers.Count;
+            return slot != null && !save.IsPack && !slot.Rerolled && tierIndex >= 0 && tierIndex < save.Tiers.Count;
         }
 
         /// <summary>
@@ -265,7 +265,7 @@ namespace YARG.Career.Setlist
             return picked.OrderBy(s => s.Score).ThenBy(s => s.Hash, StringComparer.Ordinal).ToList();
         }
 
-        private static TierSong ToTierSong(ScoredSong s) => new TierSong
+        internal static TierSong ToTierSong(ScoredSong s) => new TierSong
         {
             SongHash = s.Hash,
             Title = s.Title,
