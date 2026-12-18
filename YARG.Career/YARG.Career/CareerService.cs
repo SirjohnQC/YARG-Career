@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using YARG.Career.Model;
+using YARG.Career.Packs;
 using YARG.Career.Persistence;
 using YARG.Career.Progression;
 using YARG.Career.Setlist;
@@ -19,6 +20,7 @@ namespace YARG.Career
         Ok,
         NotEnoughSongs,
         SlotOccupied,
+        FirstVenueMissing,
     }
 
     public class CareerService
@@ -38,7 +40,7 @@ namespace YARG.Career
 
         public async Task<(CreateResult, CareerSave)> CreateAsync(int slot, Guid profileId, string bandName,
             Instrument instrument, CoreDifficulty difficulty, int seed, IProgress<float> progress, CancellationToken ct,
-            IReadOnlyCollection<string> songPool = null)
+            IReadOnlyCollection<string> songPool = null, CareerPack pack = null)
         {
             if (instrument != Instrument.FiveFretGuitar && instrument != Instrument.FiveFretBass)
             {
@@ -55,11 +57,26 @@ namespace YARG.Career
                 return (CreateResult.SlotOccupied, null);
             }
 
-            var eligible = await EligibleAsync(instrument, difficulty, songPool?.ToList(), progress, ct);
-            var tiers = SetlistBuilder.Build(eligible, _defs, seed);
-            if (tiers.Count == 0)
+            List<CareerTier> tiers;
+            if (pack != null)
             {
-                return (CreateResult.NotEnoughSongs, null);
+                var all = await _lib.GetEligibleAsync(instrument, difficulty, progress, ct);
+                var index = new SongIndex(all);
+                if (!PackTiers.Readiness(pack, index).CanStart)
+                {
+                    return (CreateResult.FirstVenueMissing, null);
+                }
+                tiers = PackTiers.Build(pack, _defs, index);
+                songPool = null;
+            }
+            else
+            {
+                var eligible = await EligibleAsync(instrument, difficulty, songPool?.ToList(), progress, ct);
+                tiers = SetlistBuilder.Build(eligible, _defs, seed);
+                if (tiers.Count == 0)
+                {
+                    return (CreateResult.NotEnoughSongs, null);
+                }
             }
 
             var save = new CareerSave
@@ -71,6 +88,8 @@ namespace YARG.Career
                 Difficulty = difficulty,
                 Seed = seed,
                 SongPool = songPool?.Distinct().ToList(),
+                PackName = pack?.Name,
+                PackFile = pack?.FileName,
                 Tiers = tiers,
                 CreatedAt = DateTime.UtcNow,
             };
@@ -140,6 +159,18 @@ namespace YARG.Career
 
         public async Task<int> RefreshTierAsync(CareerSave s, IProgress<float> progress, CancellationToken ct)
         {
+            if (s.IsPack)
+            {
+                var all = await _lib.GetEligibleAsync(s.Instrument, s.Difficulty, progress, ct);
+                int changed = PackTiers.Rematch(s, new SongIndex(all));
+                int settled = CareerProgress.Settle(s);
+                if (changed > 0 || settled > 0)
+                {
+                    _store.Save(s);
+                }
+                return changed;
+            }
+
             var hashes = _lib.AllHashes();
             bool anyMissing = s.Tiers.Any(t => t.Songs.Concat(new[] { t.Encore })
                 .Any(song => song != null && !song.Passed && !hashes.Contains(song.SongHash)));
@@ -172,6 +203,14 @@ namespace YARG.Career
                 _store.Save(s);
             }
             return changed;
+        }
+
+        /// <summary>How much of <paramref name="pack"/> the player's library covers.</summary>
+        public async Task<PackReadiness> PackReadinessAsync(CareerPack pack, Instrument instrument, CoreDifficulty difficulty,
+            IProgress<float> progress, CancellationToken ct)
+        {
+            var all = await _lib.GetEligibleAsync(instrument, difficulty, progress, ct);
+            return PackTiers.Readiness(pack, new SongIndex(all));
         }
 
         /// <summary>Scores the whole library for the song picker (no pool applied).</summary>

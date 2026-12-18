@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using YARG.Career.Model;
+using YARG.Career.Packs;
 using YARG.Career.Persistence;
 using YARG.Career.Progression;
 using YARG.Career.Setlist;
@@ -440,6 +441,77 @@ namespace YARG.Career.UnitTests
 
             Assert.That(changed, Is.True);
             Assert.That(int.Parse(slot.SongHash.Substring(1)), Is.GreaterThanOrEqualTo(20));
+        }
+
+        private static PackSong PSong(string title)
+            => new PackSong { Spellings = { new PackSpelling { Artist = "A", Title = title } } };
+
+        private static CareerPack TestPack(string firstVenueTitle = "T0")
+            => new CareerPack
+            {
+                Name = "Test Pack", FileName = "test.pack",
+                Venues =
+                {
+                    new PackVenue { Name = "V1", Songs = { PSong(firstVenueTitle), PSong("T1") }, Encore = PSong("T2") },
+                    new PackVenue { Name = "V2", Songs = { PSong("T3"), PSong("T10") }, Encore = PSong("T11") },
+                    new PackVenue { Name = "V3", Songs = { PSong("T4"), PSong("T5") }, Encore = PSong("T6") },
+                },
+            };
+
+        private static Task<(CreateResult, CareerSave)> CreatePack(CareerService svc, CareerPack pack)
+            => svc.CreateAsync(1, Guid.NewGuid(), "Band", Instrument.FiveFretGuitar, YARG.Core.Difficulty.Expert, 7,
+                null, CancellationToken.None, null, pack);
+
+        [Test]
+        public async Task CreatePack_FirstVenueMissing_ReturnsFirstVenueMissing()
+        {
+            var (svc, store, _) = Make(10);
+            var (res, save) = await CreatePack(svc, TestPack("Nope"));
+            Assert.That(res, Is.EqualTo(CreateResult.FirstVenueMissing));
+            Assert.That(save, Is.Null);
+            Assert.That(store.GetSlotState(1), Is.EqualTo(SlotState.Empty));
+        }
+
+        [Test]
+        public async Task CreatePack_Ok_SavesPackNameAndSpots()
+        {
+            var (svc, store, _) = Make(10);
+            var (res, save) = await CreatePack(svc, TestPack());
+            Assert.That(res, Is.EqualTo(CreateResult.Ok));
+            Assert.That(save.IsPack, Is.True);
+            Assert.That(save.PackName, Is.EqualTo("Test Pack"));
+            Assert.That(save.PackFile, Is.EqualTo("test.pack"));
+            Assert.That(save.SongPool, Is.Null);
+            Assert.That(save.Tiers.Count, Is.EqualTo(3));
+            Assert.That(save.Tiers[1].Songs[1].SongHash, Is.EqualTo(""));
+            Assert.That(save.Tiers[1].Encore.SongHash, Is.EqualTo(""));
+            Assert.That(save.Tiers[0].Songs[0].SongHash, Is.EqualTo("h0"));
+            Assert.That(store.Load(1).IsPack, Is.True);
+        }
+
+        [Test]
+        public async Task RefreshPack_InstallsAddedSongAndNeverReplaces()
+        {
+            var (svc, store, lib) = Make(10);
+            var (_, save) = await CreatePack(svc, TestPack());
+            lib.Songs.Add(new ScoredSong { Hash = "h10", Title = "T10", Artist = "A", Year = "2000", LengthSeconds = 200, Score = 3 });
+            lib.Hashes.Add("h10");
+
+            int n = await svc.RefreshTierAsync(save, null, CancellationToken.None);
+
+            Assert.That(n, Is.EqualTo(1));
+            Assert.That(save.Tiers[1].Songs[1].SongHash, Is.EqualTo("h10"));
+            Assert.That(save.Tiers[1].Encore.SongHash, Is.EqualTo(""));
+            Assert.That(store.Load(1).Tiers[1].Songs[1].SongHash, Is.EqualTo("h10"));
+        }
+
+        [Test]
+        public async Task RerollAsync_PackReturnsFalse()
+        {
+            var (svc, _, _) = Make(10);
+            var (_, save) = await CreatePack(svc, TestPack());
+            bool changed = await svc.RerollAsync(save, 0, save.Tiers[0].Songs[0], null, CancellationToken.None);
+            Assert.That(changed, Is.False);
         }
     }
 }
