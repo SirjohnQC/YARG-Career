@@ -40,7 +40,7 @@ namespace YARG.Career
 
         public async Task<(CreateResult, CareerSave)> CreateAsync(int slot, Guid profileId, string bandName,
             Instrument instrument, CoreDifficulty difficulty, int seed, IProgress<float> progress, CancellationToken ct,
-            IReadOnlyCollection<string> songPool = null, CareerPack pack = null)
+            IReadOnlyCollection<string> songPool = null, CareerPack pack = null, bool fillGaps = false)
         {
             if (instrument != Instrument.FiveFretGuitar && instrument != Instrument.FiveFretBass)
             {
@@ -62,11 +62,20 @@ namespace YARG.Career
             {
                 var all = await _lib.GetEligibleAsync(instrument, difficulty, progress, ct);
                 var index = new SongIndex(all);
-                if (!PackTiers.Readiness(pack, index).CanStart)
+                if (!fillGaps && !PackTiers.Readiness(pack, index).CanStart)
                 {
                     return (CreateResult.FirstVenueMissing, null);
                 }
                 tiers = PackTiers.Build(pack, _defs, index);
+                if (fillGaps)
+                {
+                    PackTiers.FillGaps(tiers, all);
+                    var first = tiers[0];
+                    if (first.Songs.Any(t => !t.IsInstalled) || (first.Encore != null && !first.Encore.IsInstalled))
+                    {
+                        return (CreateResult.FirstVenueMissing, null); // the library ran out of songs to fill in with
+                    }
+                }
                 songPool = null;
             }
             else

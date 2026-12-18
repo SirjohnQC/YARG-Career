@@ -83,6 +83,10 @@ If you don't own a song, its spot is locked and shows search buttons for Chorus 
 and a web search. Install the chart later and the spot unlocks the next time you open the career.
 Nothing you already earned gets locked again.
 
+When you start a pack with songs missing, the game warns you and offers **Fill in**: other songs from your
+library take the missing spots (another song by the same band if you have one, otherwise one of similar
+difficulty), marked "stand-in". Install the real song later and it takes its spot back.
+
 This repo hosts no audio and no charts. Packs only list song names.
 
 ## Built on YARG

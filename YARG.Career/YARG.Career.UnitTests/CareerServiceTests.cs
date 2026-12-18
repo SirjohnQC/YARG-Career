@@ -473,6 +473,19 @@ namespace YARG.Career.UnitTests
         }
 
         [Test]
+        public async Task CreatePack_FirstVenueMissing_FillGapsStartsWithStandIns()
+        {
+            var (svc, store, _) = Make(10);
+            var (res, save) = await svc.CreateAsync(1, Guid.NewGuid(), "Band", Instrument.FiveFretGuitar,
+                YARG.Core.Difficulty.Expert, 7, null, CancellationToken.None, null, TestPack("Nope"), fillGaps: true);
+            Assert.That(res, Is.EqualTo(CreateResult.Ok));
+            var spot = save.Tiers[0].Songs[0];
+            Assert.That(spot.IsInstalled && spot.StandIn, Is.True);
+            Assert.That(spot.Spellings[0].Title, Is.EqualTo("Nope"));
+            Assert.That(store.GetSlotState(1), Is.Not.EqualTo(SlotState.Empty));
+        }
+
+        [Test]
         public async Task CreatePack_Ok_SavesPackNameAndSpots()
         {
             var (svc, store, _) = Make(10);

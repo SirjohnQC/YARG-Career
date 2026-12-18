@@ -24,6 +24,12 @@ namespace YARG.Career.Model
         /// <summary>A pack spot's accepted spellings, for re-matching; null on non-pack saves.</summary>
         public List<PackSpelling>? Spellings;
 
+        /// <summary>
+        /// A pack spot whose song the player lacked, filled with another song from their library. Spellings still
+        /// name the pack's song, which replaces the stand-in once it is installed.
+        /// </summary>
+        public bool StandIn;
+
         /// <summary>False for a pack spot whose song the player does not have (SongHash is "").</summary>
         [JsonIgnore]
         public bool IsInstalled => !string.IsNullOrEmpty(SongHash);

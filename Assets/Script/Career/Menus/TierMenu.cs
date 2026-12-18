@@ -455,7 +455,8 @@ namespace YARG.Career.Menus
 
         private static string SongLabel(TierSong song)
         {
-            return $"{song.Title} — {song.Artist}";
+            string label = $"{song.Title} — {song.Artist}";
+            return song.StandIn ? label + "  · stand-in" : label;
         }
 
         private string SongDetails(TierSong song)
@@ -473,6 +474,11 @@ namespace YARG.Career.Menus
             if (song.Rerolled)
             {
                 details += "\nRerolled (no reroll left)";
+            }
+            if (song.StandIn && song.Spellings != null && song.Spellings.Count > 0)
+            {
+                details += $"\nStand-in for {song.Spellings[0].Title} — {song.Spellings[0].Artist}: "
+                    + "install it and it takes this spot.";
             }
             return details;
         }

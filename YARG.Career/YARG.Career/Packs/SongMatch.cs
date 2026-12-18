@@ -11,6 +11,10 @@ namespace YARG.Career.Packs
     public class SongIndex
     {
         internal readonly Dictionary<string, List<ScoredSong>> Map = new Dictionary<string, List<ScoredSong>>();
+        private readonly HashSet<string> _hashes = new HashSet<string>();
+
+        /// <summary>True if the library has a chart with this hash, whatever its name.</summary>
+        public bool Contains(string? hash) => !string.IsNullOrEmpty(hash) && _hashes.Contains(hash!);
 
         public SongIndex(IReadOnlyList<ScoredSong> eligible)
         {
@@ -33,6 +37,13 @@ namespace YARG.Career.Packs
             foreach (var list in Map.Values)
             {
                 list.Sort((a, b) => string.CompareOrdinal(a.Hash, b.Hash));
+            }
+            foreach (var song in eligible)
+            {
+                if (!string.IsNullOrEmpty(song.Hash))
+                {
+                    _hashes.Add(song.Hash);
+                }
             }
         }
     }

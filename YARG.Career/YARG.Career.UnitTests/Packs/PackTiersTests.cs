@@ -68,6 +68,133 @@ namespace YARG.Career.UnitTests.Packs
             return new SongIndex(list);
         }
 
+        private static List<ScoredSong> Library(CareerPack pack, string[] missing, params ScoredSong[] extra)
+        {
+            var list = new List<ScoredSong>();
+            for (int v = 0; v < pack.Venues.Count; v++)
+            {
+                for (int s = 0; s < 4; s++)
+                {
+                    if (!missing.Contains($"{v}.{s}"))
+                    {
+                        list.Add(Chart($"h{v}{s}", $"Artist v{v}", $"Song {v}.{s}"));
+                    }
+                }
+                if (!missing.Contains($"{v}.e"))
+                {
+                    list.Add(Chart($"h{v}e", $"Artist v{v}", $"Encore {v}"));
+                }
+            }
+            list.AddRange(extra);
+            return list;
+        }
+
+        [Test]
+        public void FillGaps_FillsEveryMissingSpotWithUnusedSongs()
+        {
+            var pack = MakePack();
+            var lib = Library(pack, new[] { "0.1", "2.e" }, Chart("x1", "Zed", "One"), Chart("x2", "Zed", "Two"));
+            var tiers = PackTiers.Build(pack, Defs(), new SongIndex(lib));
+
+            int filled = PackTiers.FillGaps(tiers, lib);
+
+            Assert.That(filled, Is.EqualTo(2));
+            var a = tiers[0].Songs[1];
+            var b = tiers[2].Encore;
+            Assert.That(new[] { a.SongHash, b.SongHash }, Is.EquivalentTo(new[] { "x1", "x2" }));
+            Assert.That(a.StandIn && b.StandIn, Is.True);
+            Assert.That(a.Spellings[0].Title, Is.EqualTo("Song 0.1"), "keeps the pack song to swap back in");
+            Assert.That(tiers[0].Songs[0].StandIn, Is.False);
+        }
+
+        [Test]
+        public void FillGaps_PrefersAnotherSongByTheSameArtist()
+        {
+            var pack = MakePack();
+            var lib = Library(pack, new[] { "1.2" }, Chart("z", "Zed", "Z"), Chart("same", "artist V1", "Other Tune"));
+            var tiers = PackTiers.Build(pack, Defs(), new SongIndex(lib));
+
+            PackTiers.FillGaps(tiers, lib);
+
+            Assert.That(tiers[1].Songs[2].SongHash, Is.EqualTo("same"));
+        }
+
+        [Test]
+        public void FillGaps_PicksTheClosestDifficulty()
+        {
+            var pack = MakePack();
+            var easy = Chart("easy", "Zed", "Easy"); easy.Score = 0.2;
+            var close = Chart("close", "Zed", "Close"); close.Score = 1.6;
+            var lib = Library(pack, new[] { "0.0" }, easy, close);
+            var tiers = PackTiers.Build(pack, Defs(), new SongIndex(lib));
+
+            PackTiers.FillGaps(tiers, lib);
+
+            Assert.That(tiers[0].Songs[0].SongHash, Is.EqualTo("close"));
+        }
+
+        [Test]
+        public void FillGaps_NotEnoughSongs_LeavesTheRestMissing()
+        {
+            var pack = MakePack();
+            var lib = Library(pack, new[] { "0.1", "0.2" }, Chart("x1", "Zed", "One"));
+            var tiers = PackTiers.Build(pack, Defs(), new SongIndex(lib));
+
+            Assert.That(PackTiers.FillGaps(tiers, lib), Is.EqualTo(1));
+            Assert.That(tiers[0].Songs.Count(t => !t.IsInstalled), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Rematch_StandInSwapsToTheRealSongOnceInstalled()
+        {
+            var pack = MakePack();
+            var lib = Library(pack, new[] { "0.1" }, Chart("x1", "Zed", "One"));
+            var tiers = PackTiers.Build(pack, Defs(), new SongIndex(lib));
+            PackTiers.FillGaps(tiers, lib);
+            var save = new CareerSave { Tiers = tiers, PackName = "Test Pack" };
+            tiers[0].Songs[1].Passed = true;
+
+            lib.Add(Chart("h01", "Artist v0", "Song 0.1"));
+            int changed = PackTiers.Rematch(save, new SongIndex(lib));
+
+            var spot = tiers[0].Songs[1];
+            Assert.That(changed, Is.EqualTo(1));
+            Assert.That(spot.SongHash, Is.EqualTo("h01"));
+            Assert.That(spot.Title, Is.EqualTo("Song 0.1"));
+            Assert.That(spot.StandIn, Is.False);
+            Assert.That(spot.Passed, Is.True, "results are kept");
+        }
+
+        [Test]
+        public void Rematch_StandInStaysWhileTheRealSongIsMissing()
+        {
+            var pack = MakePack();
+            var lib = Library(pack, new[] { "0.1" }, Chart("x1", "Zed", "One"));
+            var tiers = PackTiers.Build(pack, Defs(), new SongIndex(lib));
+            PackTiers.FillGaps(tiers, lib);
+            var save = new CareerSave { Tiers = tiers, PackName = "Test Pack" };
+
+            Assert.That(PackTiers.Rematch(save, new SongIndex(lib)), Is.EqualTo(0));
+            Assert.That(tiers[0].Songs[1].SongHash, Is.EqualTo("x1"));
+            Assert.That(tiers[0].Songs[1].StandIn, Is.True);
+        }
+
+        [Test]
+        public void Rematch_StandInRemovedToo_BecomesMissing()
+        {
+            var pack = MakePack();
+            var lib = Library(pack, new[] { "0.1" }, Chart("x1", "Zed", "One"));
+            var tiers = PackTiers.Build(pack, Defs(), new SongIndex(lib));
+            PackTiers.FillGaps(tiers, lib);
+            var save = new CareerSave { Tiers = tiers, PackName = "Test Pack" };
+
+            lib.RemoveAll(x => x.Hash == "x1");
+            Assert.That(PackTiers.Rematch(save, new SongIndex(lib)), Is.EqualTo(1));
+            Assert.That(tiers[0].Songs[1].IsInstalled, Is.False);
+            Assert.That(tiers[0].Songs[1].Title, Is.EqualTo("Song 0.1"));
+            Assert.That(tiers[0].Songs[1].StandIn, Is.False);
+        }
+
         [Test]
         public void Build_MapsVenuesOntoStockSlots()
         {

@@ -133,6 +133,22 @@ namespace YARG.Career.Packs
                     // The chosen chart is never re-picked while it is still installed.
                     var found = SongMatch.FindHash(spot.Spellings, index, spot.SongHash)
                         ?? SongMatch.Find(spot.Spellings, index);
+                    if (spot.StandIn)
+                    {
+                        if (found != null)
+                        {
+                            changed++; // the pack's own song arrived and takes the stand-in's place
+                            spot.StandIn = false;
+                        }
+                        else if (index.Contains(spot.SongHash))
+                        {
+                            continue; // keep the stand-in until the real song is installed
+                        }
+                        else
+                        {
+                            spot.StandIn = false;
+                        }
+                    }
                     if (found != null)
                     {
                         spot.SongHash = found.Hash;
@@ -153,6 +169,52 @@ namespace YARG.Career.Packs
                 }
             }
             return changed;
+        }
+
+        /// <summary>
+        /// Fills every missing spot with an unused song from <paramref name="eligible"/>: another song by the same
+        /// artist if the player has one, else the song closest in difficulty to the venue's other songs. Filled
+        /// spots are marked StandIn and keep the pack's spellings. Returns how many were filled; spots left
+        /// over when the library runs out stay missing.
+        /// </summary>
+        public static int FillGaps(List<CareerTier> tiers, IReadOnlyList<ScoredSong> eligible)
+        {
+            var spotsOf = tiers.Select(t => t.Encore != null ? t.Songs.Append(t.Encore).ToList() : t.Songs.ToList())
+                .ToList();
+            var used = new HashSet<string>(spotsOf.SelectMany(s => s).Where(s => s.IsInstalled).Select(s => s.SongHash));
+            var free = eligible.Where(e => !string.IsNullOrEmpty(e.Hash) && !used.Contains(e.Hash))
+                .GroupBy(e => e.Hash).Select(g => g.First())
+                .OrderBy(e => e.Hash, System.StringComparer.Ordinal).ToList();
+            var installedAll = spotsOf.SelectMany(s => s).Where(s => s.IsInstalled).ToList();
+            double fallback = installedAll.Count > 0 ? installedAll.Average(s => s.DifficultyScore) : 0;
+
+            int filled = 0;
+            foreach (var spots in spotsOf)
+            {
+                var installed = spots.Where(s => s.IsInstalled).ToList();
+                double target = installed.Count > 0 ? installed.Average(s => s.DifficultyScore) : fallback;
+                foreach (var spot in spots.Where(s => !s.IsInstalled && s.Spellings != null))
+                {
+                    if (free.Count == 0)
+                    {
+                        return filled;
+                    }
+                    var artists = new HashSet<string>(spot.Spellings.Select(p => SongMatch.NormalizeArtist(p.Artist)));
+                    var pick = free
+                        .OrderBy(e => artists.Contains(SongMatch.NormalizeArtist(e.Artist)) ? 0 : 1)
+                        .ThenBy(e => System.Math.Abs(e.Score - target))
+                        .First();
+                    free.Remove(pick);
+                    spot.SongHash = pick.Hash;
+                    spot.Title = pick.Title;
+                    spot.Artist = pick.Artist;
+                    spot.Year = pick.Year;
+                    spot.DifficultyScore = pick.Score;
+                    spot.StandIn = true;
+                    filled++;
+                }
+            }
+            return filled;
         }
 
         private static TierSong ToSpot(PackSong song, SongIndex index)

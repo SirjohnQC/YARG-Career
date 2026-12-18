@@ -496,29 +496,56 @@ namespace YARG.Career.Menus
         }
 
         /// <summary>
-        /// The pack's first venue is missing songs: lists them, and offers a chart search for the one picked.
+        /// Some of the pack's songs are missing. If the first venue lacks any, lists them with a chart search for
+        /// each; either way offers to fill the gaps with other songs from the library. When only later venues
+        /// lack songs, they can also be kept locked.
         /// </summary>
-        private async UniTask ShowStartGate(CareerPack pack, PackReadiness readiness)
+        private async UniTask<GateChoice> ShowStartGate(CareerPack pack, PackReadiness readiness)
         {
-            string venue = pack.Venues.Count > 0 ? pack.Venues[0].Name : "first venue";
+            int missingAll = readiness.Total - readiness.Ready;
+            string title = missingAll == 1 ? "1 song missing" : $"{missingAll} songs missing";
+            string[] buttons;
+            string body;
             var names = readiness.MissingFirstVenue.Select(SongName).ToArray();
-            int n = names.Length;
-            string title = n == 1 ? "1 song missing" : $"{n} songs missing";
-            string body = PackTiers.StartGateText(readiness, venue) + ":\n\n"
-                + string.Join("\n", names.Select((name, i) => $"{i + 1}.  {name}"))
-                + "\n\nPick a number to search for its chart.";
-            var buttons = names.Select((_, i) => $"Search {i + 1}").Append("Back").ToArray();
+            if (!readiness.CanStart)
+            {
+                string venue = pack.Venues.Count > 0 ? pack.Venues[0].Name : "first venue";
+                body = PackTiers.StartGateText(readiness, venue) + ":\n\n"
+                    + string.Join("\n", names.Select((name, i) => $"{i + 1}.  {name}"))
+                    + "\n\nPick a number to search for its chart, or Fill in to play other songs from your "
+                    + "library in the missing spots for now.";
+                buttons = names.Select((_, i) => $"Search {i + 1}").Append("Fill in").Append("Back").ToArray();
+            }
+            else
+            {
+                body = (missingAll == 1 ? "1 song of this setlist isn't" : $"{missingAll} songs of this setlist aren't")
+                    + " in your library (or not charted for this instrument and difficulty).\n\n"
+                    + "Fill in plays other songs from your library in those spots. Keep locked leaves them locked "
+                    + "until you install them. Either way, an installed song takes its spot back.";
+                buttons = new[] { "Fill in", "Keep locked", "Back" };
+            }
+
             Busy = true;
             try
             {
                 int choice = await CareerDialogs.ChoiceAsync(title, body, Lifetime, buttons);
-                if (choice >= 0 && choice < names.Length)
+                if (choice < 0 || choice >= buttons.Length)
                 {
-                    var spellings = readiness.MissingFirstVenue[choice].Spellings;
-                    if (spellings.Count > 0)
-                    {
-                        await CareerPacks.ShowSearch(spellings[0], Lifetime);
-                    }
+                    return GateChoice.Back;
+                }
+                switch (buttons[choice])
+                {
+                    case "Fill in":
+                        return GateChoice.FillIn;
+                    case "Keep locked":
+                        return GateChoice.KeepLocked;
+                    case "Back":
+                        return GateChoice.Back;
+                }
+                var spellings = readiness.MissingFirstVenue[choice].Spellings;
+                if (spellings.Count > 0)
+                {
+                    await CareerPacks.ShowSearch(spellings[0], Lifetime);
                 }
             }
             catch (OperationCanceledException)
@@ -528,7 +555,10 @@ namespace YARG.Career.Menus
             {
                 Busy = false;
             }
+            return GateChoice.Back;
         }
+
+        private enum GateChoice { Back, FillIn, KeepLocked }
 
         private static string SongName(PackSong song)
         {
@@ -635,6 +665,7 @@ namespace YARG.Career.Menus
             }
 
             var pack = Pack;
+            bool fillGaps = false;
             if (pack != null)
             {
                 var readiness = await CheckPack(pack);
@@ -643,10 +674,14 @@ namespace YARG.Career.Menus
                     return;
                 }
                 Refresh();
-                if (!readiness.CanStart)
+                if (readiness.Ready < readiness.Total)
                 {
-                    await ShowStartGate(pack, readiness);
-                    return;
+                    var gate = await ShowStartGate(pack, readiness);
+                    if (gate == GateChoice.Back)
+                    {
+                        return;
+                    }
+                    fillGaps = gate == GateChoice.FillIn;
                 }
             }
 
@@ -678,7 +713,7 @@ namespace YARG.Career.Menus
             try
             {
                 (result, save) = await CareerRuntime.Service.CreateAsync(_slot, profile.Id, band, _instrument,
-                    _difficulty, Environment.TickCount, ProgressSink(), ct, pool, pack);
+                    _difficulty, Environment.TickCount, ProgressSink(), ct, pool, pack, fillGaps);
                 await UniTask.SwitchToMainThread();
                 ct.ThrowIfCancellationRequested();
             }
@@ -716,14 +751,9 @@ namespace YARG.Career.Menus
                         return;
                     }
                     Refresh();
-                    if (readiness.CanStart)
-                    {
-                        await Message("Your library changed", "Your songs changed while the tour was being set up. Try again.");
-                    }
-                    else
-                    {
-                        await ShowStartGate(pack, readiness);
-                    }
+                    await Message(fillGaps ? "Not enough songs" : "Your library changed", fillGaps
+                        ? "Your library doesn't have enough other songs to fill the first venue's missing spots."
+                        : "Your songs changed while the tour was being set up. Try again.");
                     return;
                 }
                 case CreateResult.SlotOccupied:
