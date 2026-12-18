@@ -32,6 +32,32 @@ namespace YARG.Career.UnitTests.Model
         }
 
         [Test]
+        public void OldSave_VoiceIsMale()
+        {
+            const string json = "{\"Version\":1,\"Slot\":1,\"BandName\":\"Old\",\"Seed\":7,\"Tiers\":[]}";
+            var save = JsonConvert.DeserializeObject<CareerSave>(json, JsonFile.Settings);
+            Assert.That(save.Voice, Is.EqualTo(CareerVoice.Male));
+        }
+
+        [Test]
+        public void Voice_RoundTrips()
+        {
+            var save = new CareerSave { Voice = CareerVoice.Female };
+            string json = JsonConvert.SerializeObject(save, JsonFile.Settings);
+            Assert.That(JsonConvert.DeserializeObject<CareerSave>(json, JsonFile.Settings).Voice,
+                Is.EqualTo(CareerVoice.Female));
+        }
+
+        [TestCase(null, "male")]
+        [TestCase("", "male")]
+        [TestCase("Female", "female")]
+        [TestCase("robot", "male")]
+        public void CareerVoice_Normalize(string input, string expected)
+        {
+            Assert.That(CareerVoice.Normalize(input), Is.EqualTo(expected));
+        }
+
+        [Test]
         public void OldSave_LoadsWithNullPool()
         {
             const string json = "{\"Version\":1,\"Slot\":1,\"BandName\":\"Old\",\"Seed\":7,\"Tiers\":[]}";

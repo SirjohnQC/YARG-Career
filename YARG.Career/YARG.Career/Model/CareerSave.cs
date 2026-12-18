@@ -29,6 +29,9 @@ namespace YARG.Career.Model
         public Guid LookColors;
         public Guid LookCamera;
 
+        /// <summary>The band's voice for spoken lines; see <see cref="CareerVoice"/>. Old saves load as male.</summary>
+        public string Voice = CareerVoice.Male;
+
         /// <summary>The career pack this career was built from; null = a stock (random setlist) career.</summary>
         public string? PackName;
 

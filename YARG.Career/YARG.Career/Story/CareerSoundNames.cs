@@ -11,16 +11,25 @@ namespace YARG.Career.Story
     /// </summary>
     public static class CareerSoundNames
     {
-        // (venue<n>|any)_<a>[-<b>][-]star[s][_<take>], e.g. venue1_2-3-stars, venue2_1star, any_2-4-stars_3.
+        // (venue<n>|any)_<a>[-<b>][-]star[s][_<take>][_male|_female], e.g. venue1_2-3-stars, any_2-4-stars_3_female.
+        // A line tagged with a voice plays only for that voice; an untagged line plays for both.
         // "any" plays at every venue; a venue's own line beats it. Takes of the same range are picked at random.
         private static readonly Regex WinName = new Regex(
-            @"^(?:venue([1-9][0-9]*)|any)_([0-5])(?:-([0-5]))?-?stars?(?:_[0-9]+)?$",
+            @"^(?:venue([1-9][0-9]*)|any)_([0-5])(?:-([0-5]))?-?stars?(?:_[0-9]+)?(?:_(male|female))?$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>Reads a win-sound name: its 1-based venue (0 for "any") and the star range it covers.</summary>
         public static bool TryParseWin(string nameWithoutExtension, out int venue, out int minStars, out int maxStars)
         {
+            return TryParseWin(nameWithoutExtension, out venue, out minStars, out maxStars, out _);
+        }
+
+        /// <summary>As above, plus the line's voice ("male"/"female"), or null when it has no voice tag.</summary>
+        public static bool TryParseWin(string nameWithoutExtension, out int venue, out int minStars, out int maxStars,
+            out string voice)
+        {
             venue = minStars = maxStars = 0;
+            voice = null;
             if (nameWithoutExtension == null)
             {
                 return false;
@@ -38,6 +47,7 @@ namespace YARG.Career.Story
                 return false;
             }
             venue = v;
+            voice = m.Groups[4].Success ? m.Groups[4].Value.ToLowerInvariant() : null;
             minStars = lo;
             maxStars = hi;
             return true;
@@ -46,10 +56,11 @@ namespace YARG.Career.Story
         /// <summary>
         /// The win sound for a gig at <paramref name="tierIndex"/> (0-based) with <paramref name="stars"/>, or null.
         /// The venue's own lines beat "any" lines. When several ranges cover it, the narrowest wins; among equal
-        /// matches (takes) <paramref name="rng"/> picks one, or the ordinal-first name when it is null.
+        /// matches (takes) <paramref name="rng"/> picks one, or the ordinal-first name when it is null. Lines tagged
+        /// with another <paramref name="voice"/> are skipped.
         /// </summary>
         public static string PickWin(IEnumerable<string> namesWithoutExtension, int tierIndex, int stars,
-            Random rng = null)
+            Random rng = null, string voice = null)
         {
             if (namesWithoutExtension == null)
             {
@@ -61,8 +72,9 @@ namespace YARG.Career.Story
             int bestWidth = int.MaxValue;
             foreach (var name in namesWithoutExtension)
             {
-                if (!TryParseWin(name, out int venue, out int lo, out int hi) ||
-                    (venue != 0 && venue != tierIndex + 1) || stars < lo || stars > hi)
+                if (!TryParseWin(name, out int venue, out int lo, out int hi, out string lineVoice) ||
+                    (venue != 0 && venue != tierIndex + 1) || stars < lo || stars > hi ||
+                    (voice != null && lineVoice != null && !string.Equals(voice, lineVoice, StringComparison.OrdinalIgnoreCase)))
                 {
                     continue;
                 }

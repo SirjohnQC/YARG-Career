@@ -118,6 +118,35 @@ namespace YARG.Career.UnitTests.Story
             Assert.That(seen, Is.EquivalentTo(new[] { "any_2-4-stars_1", "any_2-4-stars_2", "any_2-4-stars_3" }));
         }
 
+        [Test]
+        public void TryParseWin_VoiceTag()
+        {
+            Assert.That(CareerSoundNames.TryParseWin("any_2-4-stars_3_female", out int v, out int lo, out int hi,
+                out string voice), Is.True);
+            Assert.That((v, lo, hi, voice), Is.EqualTo((0, 2, 4, "female")));
+            Assert.That(CareerSoundNames.TryParseWin("venue1_5-stars", out _, out _, out _, out voice), Is.True);
+            Assert.That(voice, Is.Null);
+        }
+
+        [Test]
+        public void PickWin_OnlyThisVoice()
+        {
+            var names = new[] { "any_5-stars_1_male", "any_5-stars_1_female", "any_5-stars_2_female" };
+            var rng = new System.Random(3);
+            for (int i = 0; i < 50; i++)
+            {
+                Assert.That(CareerSoundNames.PickWin(names, 0, 5, rng, "female"), Does.EndWith("_female"));
+                Assert.That(CareerSoundNames.PickWin(names, 0, 5, rng, "male"), Is.EqualTo("any_5-stars_1_male"));
+            }
+        }
+
+        [Test]
+        public void PickWin_UntaggedLinesFitAnyVoice()
+        {
+            Assert.That(CareerSoundNames.PickWin(new[] { "venue1_1-5-stars" }, 0, 3, null, "female"),
+                Is.EqualTo("venue1_1-5-stars"));
+        }
+
         private static AttemptRecord Attempt(string hash, bool passed) =>
             new AttemptRecord { SongHash = hash, Passed = passed };
 

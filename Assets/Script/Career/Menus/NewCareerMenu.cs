@@ -36,6 +36,7 @@ namespace YARG.Career.Menus
             // Every new career starts on the whole library; picking songs or a pack is opt-in.
             _source = SourceLibrary;
             _look = GigNoteStyle.MyProfile;
+            _voice = 0;
             _returnToSongs = false;
         }
 
@@ -45,6 +46,7 @@ namespace YARG.Career.Menus
         private const int SourceFirstPack = 2;
         private int _source;
         private GigNoteStyle _look = GigNoteStyle.MyProfile;
+        private int _voice; // index into CareerVoice.All
         private IReadOnlyList<CareerPack> _packs;
         private int _packsFailed;
 
@@ -79,6 +81,8 @@ namespace YARG.Career.Menus
         private GarageControl _instrumentControl;
         private GarageControl _songsControl;
         private GarageControl _lookControl;
+        private GarageControl _voiceControl;
+        private Action<int> _selectVoice;
         private Action<int> _selectLook;
         private GarageControl _startControl;
         private TMPro.TextMeshProUGUI _bandText;
@@ -137,7 +141,11 @@ namespace YARG.Career.Menus
 
             GarageDays.At(GarageDays.SectionLabel(form, "GIG LOOK").rectTransform, 64, 540, 600, 34);
             _lookControl = GarageControl.ChoiceRow(form, "Gig look", GigLook.StyleLabels, out _selectLook);
-            GarageDays.At((UnityEngine.RectTransform) _lookControl.transform, 60, 574, 900, 72);
+            GarageDays.At((UnityEngine.RectTransform) _lookControl.transform, 60, 574, 640, 72);
+
+            GarageDays.At(GarageDays.SectionLabel(form, "VOICE").rectTransform, 734, 540, 300, 34);
+            _voiceControl = GarageControl.ChoiceRow(form, "Voice", CareerVoice.Labels, out _selectVoice);
+            GarageDays.At((UnityEngine.RectTransform) _voiceControl.transform, 730, 574, 310, 72);
 
             // Rehearsal note (details), status and the inked progress bar at the bottom of the sheet.
             var note = GarageDays.Hand(form, "", 26, GarageDays.Brown);
@@ -179,6 +187,9 @@ namespace YARG.Career.Menus
             _lookControl.OnConfirm = () => Guarded(() => ChangeLook(1));
             _lookControl.OnLeft = () => Guarded(() => ChangeLook(-1));
             _lookControl.OnRight = () => Guarded(() => ChangeLook(1));
+            _voiceControl.OnConfirm = () => Guarded(() => ChangeVoice(1));
+            _voiceControl.OnLeft = () => Guarded(() => ChangeVoice(-1));
+            _voiceControl.OnRight = () => Guarded(() => ChangeVoice(1));
             _startControl.OnConfirm = () => Guarded(() =>
             {
                 _startControl.Stamp();
@@ -190,6 +201,7 @@ namespace YARG.Career.Menus
             AddNavigatable(_instrumentControl, "");
             AddNavigatable(_songsControl, "");
             AddNavigatable(_lookControl, "");
+            AddNavigatable(_voiceControl, "");
             AddNavigatable(_startControl, "");
         }
 
@@ -276,6 +288,7 @@ namespace YARG.Career.Menus
             _songsText.text = SongsText();
             _songsControl.OpensPage = PickOwn;
             _selectLook((int) _look);
+            _selectVoice(_voice);
 
             SetDetails(_bandControl, "Your band's name. Press to rename.  ·  " + playerLine);
             SetDetails(_difficultyControl,
@@ -285,6 +298,7 @@ namespace YARG.Career.Menus
             SetDetails(_lookControl, _look == GigNoteStyle.GuitarHero
                 ? "Notes and lane for this career's gigs. YARG's Circular theme is still in beta. Fine-tune it later in Settings."
                 : "Notes and lane for this career's gigs; Quickplay keeps your profile's look. Fine-tune it later in Settings.");
+            SetDetails(_voiceControl, "Who cheers (or groans) when a song ends. Left/Right or press to change.");
             SetDetails(_startControl, $"Slot {_slot}  ·  {band}  ·  {instrument} on {difficulty}  ·  {playerLine}");
         }
 
@@ -318,6 +332,14 @@ namespace YARG.Career.Menus
             _look = (GigNoteStyle) ((((int) _look + delta) % count + count) % count);
             Refresh();
             _lookControl.Stamp();
+        }
+
+        private void ChangeVoice(int delta)
+        {
+            int count = CareerVoice.All.Count;
+            _voice = ((_voice + delta) % count + count) % count;
+            Refresh();
+            _voiceControl.Stamp();
         }
 
         private void ChangeInstrument(int delta)
@@ -765,16 +787,20 @@ namespace YARG.Career.Menus
                     return;
             }
 
-            if (_look != GigNoteStyle.MyProfile)
+            save.Voice = CareerVoice.All[_voice];
+            if (_look != GigNoteStyle.MyProfile || save.Voice != CareerVoice.Male)
             {
-                GigLook.SetStyle(save, _look);
+                if (_look != GigNoteStyle.MyProfile)
+                {
+                    GigLook.SetStyle(save, _look);
+                }
                 try
                 {
                     CareerRuntime.Service.Save(save);
                 }
                 catch (Exception e)
                 {
-                    YargLogger.LogException(e, "Career: saving the gig look failed");
+                    YargLogger.LogException(e, "Career: saving the gig look and voice failed");
                 }
             }
 

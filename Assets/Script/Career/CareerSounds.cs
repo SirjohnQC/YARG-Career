@@ -35,7 +35,8 @@ namespace YARG.Career
     /// </summary>
     public static class CareerSounds
     {
-        private const string Voice = "male"; // female lines ship for a later band/character creator
+        /// <summary>The career's chosen voice for spoken lines (male when there is no career).</summary>
+        private static string Voice => YARG.Career.Model.CareerVoice.Normalize(CareerSession.Save?.Voice);
 
         private static readonly string[] Extensions = { ".wav", ".mp3", ".ogg", ".opus", ".flac" };
 
@@ -118,7 +119,8 @@ namespace YARG.Career
         /// <summary>"Five stars and a new high score!" Returns its length in seconds, or 0 when it didn't play.</summary>
         public static double PlayFiveStarHighScore()
         {
-            return PlayFile("winning", FiveStarHighScore);
+            double length = PlayFile("winning", FiveStarHighScore + "_" + Voice);
+            return length > 0 ? length : PlayFile("winning", FiveStarHighScore);
         }
 
         /// <summary>
@@ -142,7 +144,7 @@ namespace YARG.Career
                         names.Add(Path.GetFileNameWithoutExtension(file));
                     }
                 }
-                var pick = CareerSoundNames.PickWin(names, tierIndex, stars, WinRandom);
+                var pick = CareerSoundNames.PickWin(names, tierIndex, stars, WinRandom, Voice);
                 return pick != null ? PlayFile("winning", pick) : 0;
             }
             catch (Exception e)
