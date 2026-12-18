@@ -187,29 +187,22 @@ namespace YARG.Career.Menus
             }
         }
 
-        /// <summary>Notes, max streak, Star Power phrases, and (guitar) overstrums · ghost inputs.</summary>
+        /// <summary>Notes, notes missed, max streak, Star Power phrases, and (guitar) overstrums · ghost inputs.</summary>
         private static void BuildStats(RectTransform sheet, BaseStats stats)
         {
-            int pct = stats.TotalNotes > 0 ? Mathf.FloorToInt(100f * stats.NotesHit / stats.TotalNotes) : 100;
             string red = ColorUtility.ToHtmlStringRGB(GarageDays.Red);
-            var rows = new System.Collections.Generic.List<(string, string)>
-            {
-                ("Notes", $"{stats.NotesHit} / {stats.TotalNotes}   <color=#{red}>{pct}%</color>"),
-                ("Max streak", $"{stats.MaxCombo}"),
-                ("Star Power phrases", $"{stats.StarPowerPhrasesHit} / {stats.TotalStarPowerPhrases}"),
-            };
-            if (stats is GuitarStats guitar)
-            {
-                rows.Add(("Overstrums · ghost inputs", $"{guitar.Overstrums} · {guitar.GhostInputs}"));
-            }
+            var rows = YARG.Career.Gig.GigReportRows.Build(stats.NotesHit, stats.TotalNotes, stats.NotesMissed,
+                stats.MaxCombo, stats.StarPowerPhrasesHit, stats.TotalStarPowerPhrases,
+                stats is GuitarStats g ? (g.Overstrums, g.GhostInputs) : null, red);
 
+            // 62 apart so five rows (430..678, last ends at 724) clear the fail meter at 750.
             float y = 430;
             foreach (var (name, value) in rows)
             {
                 Line(sheet, "Stat", 30, name, 54, y, 600, 46);
                 var v = Line(sheet, "Value", 30, value, 560, y, 490, 46);
                 v.alignment = TextAlignmentOptions.MidlineRight;
-                y += 70;
+                y += 62;
             }
         }
 
