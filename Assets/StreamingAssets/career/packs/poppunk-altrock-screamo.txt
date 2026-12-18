@@ -1,0 +1,71 @@
+# Pop-Punk / Alt Rock / Screamo career pack.
+# One song per line: Artist - Title. "|" adds another spelling of the same song.
+# Each venue: 4 songs, then one "encore:" line. Edit freely; the game reads this file when you start a new career.
+
+pack: Pop-Punk / Alt Rock / Screamo
+by: Sirjohn
+about: From garage pop-punk to festival screamo, one tour.
+
+venue: The Suburban Garage
+mood: Easy, bouncy, garage-band energy. Great for warming up on chords and simple rhythms.
+Good Charlotte - The Anthem
+Bowling for Soup - Girl All the Bad Guys Want
+The Starting Line - The Best of Me
+Simple Plan - I'm Just a Kid
+encore: Neck Deep - December (Again) (feat. Mark Hoppus) | Neck Deep - December (Again)
+
+venue: Local Dive Bar
+mood: Tighter grooves, faster strumming, and a bit more grit.
+Jimmy Eat World - The Middle
+Sum 41 - In Too Deep
+Green Day - American Idiot
+Yellowcard - Ocean Avenue
+encore: Paramore - Misery Business
+
+venue: Skate Park Jam
+mood: Higher BPMs, fast down-picking, and early-2000s skate-punk energy.
+The Offspring - You're Gonna Go Far, Kid
+Fall Out Boy - Sugar, We're Goin Down | Fall Out Boy - Sugar, We're Going Down
+All Time Low - Dear Maria, Count Me In
+New Found Glory - My Friends Over You
+encore: A Day To Remember - The Downfall of Us All
+
+venue: Underground VFW Hall
+mood: The shift into heavier emo, post-hardcore riffs, and the first taste of screams.
+Thursday - Understanding in a Car Crash
+Taking Back Sunday - MakeDamnSure | Taking Back Sunday - Make Damn Sure
+Silverstein - Smile in Your Sleep
+The Used - The Taste of Ink
+encore: Senses Fail - Can't Be Saved
+
+venue: Mid-Size Club Stage
+mood: More technical lead parts, faster drum fills, and intense vocal dynamics.
+Rise Against - Savior
+Story of the Year - Until the Day I Die
+Hawthorne Heights - Ohio Is for Lovers
+Alexisonfire - This Could Be Anywhere in the World
+encore: Pierce the Veil - King for a Day (feat. Kellin Quinn)
+
+venue: Theater Tour Stop
+mood: Big choruses mixed with heavy breakdowns and tighter chart patterns.
+Linkin Park - Faint
+Underoath - Writing on the Walls
+Saosin - Seven Years
+Chiodos - Baby, You Wouldn't Last a Minute on the Creek
+encore: Escape the Fate - Situations
+
+venue: Arena Support Slot
+mood: Endurance tests: relentless riffs, tricky syncopation, and crowd-shattering breakdowns.
+System of a Down - Toxicity
+Bullet for My Valentine - Tears Don't Fall
+Asking Alexandria - The Final Episode (Let's Change the Channel) | Asking Alexandria - The Final Episode
+Falling in Reverse - Just Like You
+encore: Avenged Sevenfold - Bat Country
+
+venue: Mainstage Festival Headliner
+mood: The climax of the career: iconic, demanding charts that combine every style from the tour.
+My Chemical Romance - Welcome to the Black Parade
+blink-182 - What's My Age Again? | Blink 182 - What's My Age Again
+Bring Me The Horizon - Throne
+Sleeping with Sirens - If I'm James Dean, You're Audrey Hepburn
+encore: Alesana - Annabel

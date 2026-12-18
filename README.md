@@ -49,6 +49,37 @@
 Your career saves are kept in the `career-data` folder next to the game, so keep that folder when you
 move or update.
 
+## Career packs
+
+A pack is a ready-made tour: eight venues, each with four songs and an encore. To use one, start a
+New Career and change the **Songs** row to the pack you want.
+
+Packs are plain text files in `YARG_Data/StreamingAssets/career/packs`. Drop a new `.txt` file in that
+folder and it shows up in the Songs row the next time you open New Career. The format is simple:
+
+```text
+pack: My Pack
+by: Me
+about: One line about the pack.
+
+venue: The Garage
+mood: Easy and bouncy.
+Artist - Title
+Artist - Title | Artist - Another Spelling Of The Title
+Artist - Title
+Artist - Title
+encore: Artist - Title
+```
+
+Each venue has a `venue:` line, an optional `mood:` line, four song lines and one `encore:` line. Use
+`|` to give a song more than one spelling, so it still matches if your copy is named a bit differently.
+
+If you don't own a song, its spot is locked and shows search buttons for Chorus Encore, RhythmVerse
+and a web search. Install the chart later and the spot unlocks the next time you open the career.
+Nothing you already earned gets locked again.
+
+This repo hosts no audio and no charts. Packs only list song names.
+
 ## Built on YARG
 
 YARG Career is an **unofficial** fork of [YARG](https://github.com/YARC-Official/YARG) (Yet Another
