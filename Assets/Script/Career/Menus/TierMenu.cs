@@ -271,7 +271,7 @@ namespace YARG.Career.Menus
 
         private static string MissingLabel(TierSong song)
         {
-            return $"{song.Artist} - {song.Title}  · not installed";
+            return $"{song.Title} — {song.Artist}  · not installed";
         }
 
         /// <summary>"Pass all N songs", counting only installed songs in a pack (missing spots don't block).</summary>

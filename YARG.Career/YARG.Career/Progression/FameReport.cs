@@ -58,13 +58,13 @@ namespace YARG.Career.Progression
             return groups;
         }
 
-        /// <summary>Open songs with fame left to earn, most room first; ties keep venue, then setlist order (encore last).</summary>
+        /// <summary>Open songs with fame left to earn, most room first; a missing pack spot is never listed (it can't be played); ties keep venue, then setlist order (encore last).</summary>
         public static List<FameSongLine> WhereToGetMore(CareerSave save, int max = 6)
         {
             // Venues already lists in venue then setlist order; OrderByDescending is a stable sort.
             return Venues(save)
                 .SelectMany(g => g.Songs)
-                .Where(l => l.Room > 0)
+                .Where(l => l.Room > 0 && l.Song.IsInstalled)
                 .OrderByDescending(l => l.Room)
                 .Take(max)
                 .ToList();

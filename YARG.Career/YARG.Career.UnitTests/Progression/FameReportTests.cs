@@ -107,5 +107,22 @@ namespace YARG.Career.UnitTests.Progression
             Assert.That(tip, Does.Contain(top.Song.Title));
             Assert.That(tip, Does.Contain(save.Tiers[1].Name));
         }
+
+        [Test]
+        public void MissingPackSpot_IsNeverSuggestedToReplay()
+        {
+            var save = FameTests.MakeSave(3);
+            var missing = save.Tiers[0].Songs[0];
+            missing.SongHash = "";
+            missing.Title = "Missing Song";
+            for (int s = 1; s < 5; s++) Pass(save.Tiers[0].Songs[s], 2f);
+            Pass(save.Tiers[0].Encore, 2f);
+            Assume.That(missing.IsInstalled, Is.False);
+            Assume.That(Fame.WaitingTier(save), Is.EqualTo(1));
+
+            Assert.That(FameReport.WhereToGetMore(save).Select(l => l.Song), Does.Not.Contain(missing));
+            Assert.That(FameReport.WhereToGetMore(save, 1)[0].Song, Is.Not.SameAs(missing));
+            Assert.That(FameReport.ManagerTip(save), Does.Not.Contain("Missing Song"));
+        }
     }
 }

@@ -207,8 +207,7 @@ namespace YARG.Career.Menus
 
         private void BuildMore()
         {
-            // A missing pack spot can't be played, so it is no place to get more.
-            var more = FameReport.WhereToGetMore(_save, int.MaxValue).Where(l => l.Song.IsInstalled).Take(6).ToList();
+            var more = FameReport.WhereToGetMore(_save);
             _moreEmpty.gameObject.SetActive(more.Count == 0);
             float y = OutlinePad;
             foreach (var line in more)
