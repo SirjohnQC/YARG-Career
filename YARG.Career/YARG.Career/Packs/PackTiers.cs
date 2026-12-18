@@ -130,7 +130,9 @@ namespace YARG.Career.Packs
                     }
 
                     bool wasInstalled = spot.IsInstalled;
-                    var found = SongMatch.Find(spot.Spellings, index);
+                    // The chosen chart is never re-picked while it is still installed.
+                    var found = SongMatch.FindHash(spot.Spellings, index, spot.SongHash)
+                        ?? SongMatch.Find(spot.Spellings, index);
                     if (found != null)
                     {
                         spot.SongHash = found.Hash;

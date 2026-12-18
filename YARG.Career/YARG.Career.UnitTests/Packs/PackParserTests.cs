@@ -55,7 +55,7 @@ namespace YARG.Career.UnitTests.Packs
         [Test]
         public void Parse_SplitsOnFirstDashOnly()
         {
-            var text = "pack: P\nvenue: V\nA - B - C\nx - y\nx - y\nx - y\nencore: e - f\n" + Venue("V2") + Venue("V3");
+            var text = "pack: P\nvenue: V\nA - B - C\nx - y\nx - z\nx - w\nencore: e - f\n" + Venue("V2") + Venue("V3");
             var r = PackParser.Parse("t.txt", text);
             Assert.That(r.Ok, Is.True, r.Error);
             var sp = r.Pack.Venues[0].Songs[0].Spellings[0];
@@ -68,7 +68,7 @@ namespace YARG.Career.UnitTests.Packs
         {
             var text = "pack: P\nvenue: V\n" +
                 "Taking Back Sunday - MakeDamnSure | Taking Back Sunday - Make Damn Sure\n" +
-                "x - y\nx - y\nx - y\nencore: e - f\n" + Venue("V2") + Venue("V3");
+                "x - y\nx - z\nx - w\nencore: e - f\n" + Venue("V2") + Venue("V3");
             var r = PackParser.Parse("t.txt", text);
             Assert.That(r.Ok, Is.True, r.Error);
             var spellings = r.Pack.Venues[0].Songs[0].Spellings;
@@ -123,9 +123,9 @@ namespace YARG.Career.UnitTests.Packs
             new object[] { "pack: P\nvenue: V\nencore: x -  \n", "t.txt line 3: expected \"Artist - Title\"" },
             new object[] { "pack: P\nvenue: V\na - b | c\n", "t.txt line 3: expected \"Artist - Title\"" },
             new object[] { "pack: P\nstage: x\n", "t.txt line 2: unknown key \"stage\"" },
-            new object[] { "pack: P\nvenue: V\n" + Songs3 + "encore: e - f\n" + Venue("V2") + Venue("V3"),
+            new object[] { "pack: P\nvenue: V\n" + Songs3 + "encore: g - h\n" + Venue("V2") + Venue("V3"),
                 "t.txt line 2: venue \"V\" needs 4 songs, has 3" },
-            new object[] { Venue("V0").Insert(0, "pack: P\n") + "venue: W\n" + Songs3 + "encore: e - f\n" + Venue("V3"),
+            new object[] { Venue("V0").Insert(0, "pack: P\n") + "venue: W\n" + Songs3 + "encore: g - h\n" + Venue("V3"),
                 "t.txt line 8: venue \"W\" needs 4 songs, has 3" },
             new object[] { "pack: P\nvenue: V\n" + Songs() + "encore: e - f\nencore: g - h\n",
                 "t.txt line 8: venue \"V\" has a second encore:" },
@@ -142,6 +142,42 @@ namespace YARG.Career.UnitTests.Packs
             Assert.That(r.Ok, Is.False);
             Assert.That(r.Pack, Is.Null);
             Assert.That(r.Error, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Parse_RejectsSameSongTwiceInOneVenue()
+        {
+            var text = "pack: P\nvenue: V\nFoo - Bar\nA - B\nfoo - bar!\nC - D\nencore: E - F\n" + Venue("V2") + Venue("V3");
+            var r = PackParser.Parse("t.txt", text);
+            Assert.That(r.Ok, Is.False);
+            Assert.That(r.Error, Is.EqualTo("t.txt line 5: venue \"V\" lists \"foo - bar!\" twice"));
+        }
+
+        [Test]
+        public void Parse_RejectsEncoreMatchingASongBySpelling()
+        {
+            // The encore's second spelling normalizes to the first song ("The" and "&" are ignored).
+            var text = "pack: P\nvenue: V\nThe Foo & Co - Bar\nA - B\nC - D\nG - H\nencore: X - Y | Foo and Co - Bar\n" +
+                Venue("V2") + Venue("V3");
+            var r = PackParser.Parse("t.txt", text);
+            Assert.That(r.Ok, Is.False);
+            Assert.That(r.Error, Is.EqualTo("t.txt line 7: venue \"V\" lists \"Foo and Co - Bar\" twice"));
+        }
+
+        [Test]
+        public void Parse_AllowsSameSongInDifferentVenues()
+        {
+            var r = PackParser.Parse("t.txt", ThreeVenues());
+            Assert.That(r.Ok, Is.True, r.Error);
+        }
+
+        [Test]
+        public void Parse_AllowsOneLineToSpellASongTwoWays()
+        {
+            var text = "pack: P\nvenue: V\nThe Foo - Bar | Foo - Bar\nA - B\nC - D\nG - H\nencore: E - F\n" +
+                Venue("V2") + Venue("V3");
+            var r = PackParser.Parse("t.txt", text);
+            Assert.That(r.Ok, Is.True, r.Error);
         }
     }
 }

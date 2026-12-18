@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace YARG.Career.Packs
@@ -41,6 +42,24 @@ namespace YARG.Career.Packs
             bool hasPack = false, hasBy = false, hasAbout = false;
             PackVenue? venue = null;
             int venueLine = 0;
+            var venueKeys = new HashSet<string>(); // every spelling of the open venue's lines, normalized
+
+            // Returns an error reason when a line names a song already listed in the open venue.
+            string? Duplicate(PackSong song)
+            {
+                foreach (var sp in song.Spellings)
+                {
+                    if (venueKeys.Contains(SongMatch.Key(sp.Artist, sp.Title)))
+                    {
+                        return $"venue \"{venue!.Name}\" lists \"{sp.Artist} - {sp.Title}\" twice";
+                    }
+                }
+                foreach (var sp in song.Spellings)
+                {
+                    venueKeys.Add(SongMatch.Key(sp.Artist, sp.Title));
+                }
+                return null;
+            }
 
             // Returns an error reason when the open venue is incomplete.
             string? CloseVenue()
@@ -89,6 +108,11 @@ namespace YARG.Career.Packs
                     if (song == null)
                     {
                         return Fail(lineNo, "expected \"Artist - Title\"");
+                    }
+                    var dup = Duplicate(song);
+                    if (dup != null)
+                    {
+                        return Fail(lineNo, dup);
                     }
                     venue.Songs.Add(song);
                     continue;
@@ -140,6 +164,7 @@ namespace YARG.Career.Packs
                         }
                         venue = new PackVenue { Name = value };
                         venueLine = lineNo;
+                        venueKeys.Clear();
                         pack.Venues.Add(venue);
                         break;
                     }
@@ -164,6 +189,11 @@ namespace YARG.Career.Packs
                         if (song == null)
                         {
                             return Fail(lineNo, "expected \"Artist - Title\"");
+                        }
+                        var dup = Duplicate(song);
+                        if (dup != null)
+                        {
+                            return Fail(lineNo, dup);
                         }
                         venue.Encore = song;
                         break;

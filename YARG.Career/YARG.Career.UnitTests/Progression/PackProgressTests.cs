@@ -142,6 +142,82 @@ namespace YARG.Career.UnitTests.Progression
         }
 
         [Test]
+        public void Record_SameChartTwice_PassesTheNextUnpassedSpot()
+        {
+            // Backstop for a save whose venue lists one chart twice (the parser now rejects such packs).
+            var save = PackSave(CoreDifficulty.Easy);
+            var tier = save.Tiers[0];
+            tier.Songs[1].SongHash = "h00";
+            CareerProgress.Record(save, Pass(0, "h00", 4f));
+            Assert.That(tier.Songs[0].Passed, Is.True);
+            Assert.That(tier.Songs[1].Passed, Is.False);
+            CareerProgress.Record(save, Pass(0, "h00", 4f));
+            Assert.That(tier.Songs[1].Passed, Is.True);
+            CareerProgress.Record(save, Pass(0, "h02", 4f));
+            var outcome = CareerProgress.Record(save, Pass(0, "h03", 4f));
+            Assert.That(outcome.Progress, Is.EqualTo(ProgressEvent.EncoreUnlocked));
+
+            // Both passed: a replay still lands on the first spot.
+            CareerProgress.Record(save, Pass(0, "h00", 5f));
+            Assert.That(tier.Songs[0].BestStars, Is.EqualTo(5));
+            Assert.That(tier.Songs[1].BestStars, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void LastVenueAllMissing_EncorePassBeforeIt_CompletesCareer()
+        {
+            var save = PackSave(CoreDifficulty.Easy, "2.0", "2.1", "2.2", "2.3", "2.e");
+            save.Tiers[1].Unlocked = true;
+            for (int s = 0; s < 4; s++)
+            {
+                CareerProgress.Record(save, Pass(1, $"h1{s}", 4f));
+            }
+            var outcome = CareerProgress.Record(save, Pass(1, "h1e", 4f, encore: true));
+            Assert.That(save.Tiers[2].Unlocked, Is.True);
+            Assert.That(outcome.Progress, Is.EqualTo(ProgressEvent.CareerCompleted));
+        }
+
+        [Test]
+        public void LastVenueAllMissing_FameReachOpensIt_CompletesCareer()
+        {
+            // Medium: venue 1 is passed but fame is short; a replay that adds the fame opens the empty last venue.
+            var save = PackSave(CoreDifficulty.Medium, "2.0", "2.1", "2.2", "2.3", "2.e");
+            save.Tiers[1].Unlocked = true;
+            AttemptOutcome outcome = default;
+            for (int s = 0; s < 4; s++)
+            {
+                CareerProgress.Record(save, Pass(1, $"h1{s}", 1f));
+            }
+            outcome = CareerProgress.Record(save, Pass(1, "h1e", 1f, encore: true));
+            Assume.That(outcome.Fame, Is.EqualTo(FameEvent.Wall));
+            Assume.That(save.Tiers[2].Unlocked, Is.False);
+
+            for (int s = 0; s < 4 && !save.Tiers[2].Unlocked; s++)
+            {
+                outcome = CareerProgress.Record(save, Pass(0, $"h0{s}", 5f));
+            }
+            Assert.That(save.Tiers[2].Unlocked, Is.True);
+            Assert.That(outcome.Fame, Is.EqualTo(FameEvent.Reached));
+            Assert.That(outcome.ReachedTier, Is.EqualTo(2));
+            Assert.That(outcome.Progress, Is.EqualTo(ProgressEvent.CareerCompleted));
+        }
+
+        [Test]
+        public void StockCareer_LastEncoreStillCompletesCareer_AndTierCompletionIsUnchanged()
+        {
+            var save = PackSave(CoreDifficulty.Easy);
+            save.PackName = null;
+            save.PackFile = null;
+            Assume.That(save.IsPack, Is.False);
+            for (int s = 0; s < 4; s++)
+            {
+                CareerProgress.Record(save, Pass(0, $"h0{s}", 4f));
+            }
+            Assert.That(CareerProgress.Record(save, Pass(0, "h0e", 4f, encore: true)).Progress,
+                Is.EqualTo(ProgressEvent.TierCompleted));
+        }
+
+        [Test]
         public void Record_RejectsEmptyHash()
         {
             var save = PackSave(CoreDifficulty.Easy, "0.1");

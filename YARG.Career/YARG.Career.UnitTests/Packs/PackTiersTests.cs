@@ -152,6 +152,26 @@ namespace YARG.Career.UnitTests.Packs
         }
 
         [Test]
+        public void Rematch_KeepsTheChosenChart()
+        {
+            var pack = MakePack();
+            var songs = new List<ScoredSong> { Chart("b", "Artist v0", "Song 0.0") };
+            var save = PackSave(pack, new SongIndex(songs));
+            var spot = save.Tiers[0].Songs[0];
+            Assume.That(spot.SongHash, Is.EqualTo("b"));
+
+            // A second chart of the same song with a lower hash does not take the spot.
+            songs.Add(Chart("a", "Artist v0", "Song 0.0"));
+            Assert.That(PackTiers.Rematch(save, new SongIndex(songs)), Is.EqualTo(0));
+            Assert.That(spot.SongHash, Is.EqualTo("b"));
+
+            // The chosen chart is gone: re-pick.
+            songs.RemoveAll(c => c.Hash == "b");
+            Assert.That(PackTiers.Rematch(save, new SongIndex(songs)), Is.EqualTo(0));
+            Assert.That(spot.SongHash, Is.EqualTo("a"));
+        }
+
+        [Test]
         public void Rematch_InstallsNewlyAddedSong()
         {
             var pack = MakePack();

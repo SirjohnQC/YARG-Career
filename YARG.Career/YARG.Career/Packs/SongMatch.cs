@@ -73,6 +73,30 @@ namespace YARG.Career.Packs
             return null;
         }
 
+        /// <summary>The chart with <paramref name="hash"/> among the songs matching any of the spellings, or null.</summary>
+        public static ScoredSong? FindHash(IReadOnlyList<PackSpelling> spellings, SongIndex index, string? hash)
+        {
+            if (string.IsNullOrEmpty(hash))
+            {
+                return null;
+            }
+            foreach (var spelling in spellings)
+            {
+                if (index.Map.TryGetValue(Key(spelling.Artist, spelling.Title), out var list))
+                {
+                    foreach (var song in list)
+                    {
+                        if (song.Hash == hash)
+                        {
+                            return song;
+                        }
+                    }
+                }
+            }
+
+            return null;
+        }
+
         private static string Normalize(string? input)
         {
             if (string.IsNullOrEmpty(input))

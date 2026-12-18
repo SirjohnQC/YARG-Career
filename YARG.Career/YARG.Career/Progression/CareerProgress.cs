@@ -110,7 +110,9 @@ namespace YARG.Career.Progression
             }
             else
             {
-                song = tier.Songs.FirstOrDefault(s => s.SongHash == a.SongHash);
+                // A venue that lists one chart twice: fill the first spot not yet passed.
+                song = tier.Songs.FirstOrDefault(s => s.SongHash == a.SongHash && !s.Passed)
+                    ?? tier.Songs.FirstOrDefault(s => s.SongHash == a.SongHash);
                 if (song == null)
                 {
                     throw new ArgumentException($"Song hash '{a.SongHash}' not in tier {a.TierIndex}.", nameof(a));
@@ -136,6 +138,7 @@ namespace YARG.Career.Progression
             bool wasPassed = song.Passed;
             bool tierWasComplete = IsTierComplete(tier); // a rerolled encore of a complete venue is not a first pass
             bool encoreWasUnlocked = IsEncoreUnlocked(tier);
+            bool careerWasComplete = LastTierComplete(save);
 
             song.Passed = true;
             song.BestStars = Math.Max(song.BestStars, a.Stars);
@@ -162,6 +165,10 @@ namespace YARG.Career.Progression
                 if (save.IsPack)
                 {
                     Settle(save);
+                    if (!careerWasComplete && LastTierComplete(save))
+                    {
+                        return new AttemptOutcome(ProgressEvent.CareerCompleted); // the rest had nothing installed
+                    }
                 }
                 return new AttemptOutcome(ProgressEvent.TierCompleted);
             }
@@ -179,11 +186,26 @@ namespace YARG.Career.Progression
                     if (save.IsPack)
                     {
                         Settle(save);
+                        if (!careerWasComplete && LastTierComplete(save))
+                        {
+                            progress = ProgressEvent.CareerCompleted; // the venues fame opened had nothing installed
+                        }
                     }
                     return new AttemptOutcome(progress, FameEvent.Reached, waiting);
                 }
             }
             return new AttemptOutcome(progress);
+        }
+
+        /// <summary>True when the last venue is open and complete: the career is over.</summary>
+        private static bool LastTierComplete(CareerSave save)
+        {
+            if (save.Tiers.Count == 0)
+            {
+                return false;
+            }
+            var last = save.Tiers[save.Tiers.Count - 1];
+            return last.Unlocked && IsTierComplete(last);
         }
 
         /// <summary>
