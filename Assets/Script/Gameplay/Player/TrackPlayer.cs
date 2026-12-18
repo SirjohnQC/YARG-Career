@@ -474,7 +474,18 @@ namespace YARG.Gameplay.Player
 
             if (stats.IsStarPowerActive && !_wasStarPowerActive && !_didLowerTrack)
             {
-                CameraPositioner.Scoop();
+                // CAREER: no camera dip in a career gig (it reads like a miss); a red stamp lands instead.
+                if (CareerSession.Active)
+                {
+                    if (!GameManager.IsSeekingReplay)
+                    {
+                        YARG.Career.Menus.CareerStarPowerStamp.Play();
+                    }
+                }
+                else
+                {
+                    CameraPositioner.Scoop();
+                }
             }
 
             _previousStarPowerAmount = currentStarPowerAmount;
