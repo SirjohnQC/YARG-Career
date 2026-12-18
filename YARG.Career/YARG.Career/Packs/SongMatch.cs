@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using YARG.Career.Setlist;
+
+namespace YARG.Career.Packs
+{
+    /// <summary>The player's eligible songs, indexed by normalized "artist, title".</summary>
+    public class SongIndex
+    {
+        internal readonly Dictionary<string, List<ScoredSong>> Map = new Dictionary<string, List<ScoredSong>>();
+
+        public SongIndex(IReadOnlyList<ScoredSong> eligible)
+        {
+            foreach (var song in eligible)
+            {
+                if (string.IsNullOrEmpty(song.Hash))
+                {
+                    continue;
+                }
+
+                var key = SongMatch.Key(song.Artist, song.Title);
+                if (!Map.TryGetValue(key, out var list))
+                {
+                    list = new List<ScoredSong>();
+                    Map[key] = list;
+                }
+                list.Add(song);
+            }
+
+            foreach (var list in Map.Values)
+            {
+                list.Sort((a, b) => string.CompareOrdinal(a.Hash, b.Hash));
+            }
+        }
+    }
+
+    /// <summary>Lenient matching of pack song names against library songs.</summary>
+    public static class SongMatch
+    {
+        private static readonly Regex BracketedFeat =
+            new Regex(@"[\(\[]\s*(feat|ft)\b[^\)\]]*[\)\]]", RegexOptions.CultureInvariant);
+
+        private static readonly Regex TrailingFeat =
+            new Regex(@"\s(feat\.?|ft\.?|featuring)\s.*$", RegexOptions.CultureInvariant);
+
+        private static readonly Regex Spaces = new Regex(@"\s+", RegexOptions.CultureInvariant);
+
+        public static string NormalizeTitle(string? title) => Normalize(title);
+
+        public static string NormalizeArtist(string? artist)
+        {
+            var n = Normalize(artist);
+            return n.StartsWith("the ", StringComparison.Ordinal) ? n.Substring(4).TrimStart() : n;
+        }
+
+        internal static string Key(string? artist, string? title) =>
+            NormalizeArtist(artist) + "\u0001" + NormalizeTitle(title);
+
+        /// <summary>The first spelling (in order) that matches wins; among songs matching it, the lowest hash.</summary>
+        public static ScoredSong? Find(IReadOnlyList<PackSpelling> spellings, SongIndex index)
+        {
+            foreach (var spelling in spellings)
+            {
+                if (index.Map.TryGetValue(Key(spelling.Artist, spelling.Title), out var list) && list.Count > 0)
+                {
+                    return list[0];
+                }
+            }
+
+            return null;
+        }
+
+        private static string Normalize(string? input)
+        {
+            if (string.IsNullOrEmpty(input))
+            {
+                return "";
+            }
+
+            var s = input!.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(s.Length);
+            foreach (var c in s)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                {
+                    sb.Append(c);
+                }
+            }
+
+            s = BracketedFeat.Replace(sb.ToString(), " ");
+            s = TrailingFeat.Replace(s, "");
+            s = s.Replace("&", " and ").Replace("'", "").Replace("\u2019", "");
+
+            sb.Clear();
+            foreach (var c in s)
+            {
+                sb.Append(char.IsLetterOrDigit(c) ? c : ' ');
+            }
+
+            return Spaces.Replace(sb.ToString(), " ").Trim();
+        }
+    }
+}
