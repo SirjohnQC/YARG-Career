@@ -137,6 +137,67 @@ namespace YARG.Career.Menus
             }
         }
 
+        /// <summary>
+        /// The dialog's text field as a slip of darker paper: typewriter text, faded placeholder, red caret.
+        /// Call after <see cref="Apply"/>.
+        /// </summary>
+        public static void StyleInput(Dialog dialog)
+        {
+            if (dialog == null)
+            {
+                return;
+            }
+            try
+            {
+                var field = dialog.GetComponentInChildren<TMP_InputField>(true);
+                if (field == null)
+                {
+                    return;
+                }
+
+                var background = field.GetComponent<Image>();
+                if (background != null)
+                {
+                    background.color = GarageDays.Input;
+                }
+                // Any other plain image on the field (outline, underline) reads as a brown pencil line.
+                foreach (var image in field.GetComponentsInChildren<Image>(true))
+                {
+                    if (image != background)
+                    {
+                        image.color = GarageDays.Brown;
+                    }
+                }
+
+                if (field.textComponent != null)
+                {
+                    StyleFieldText(field.textComponent, GarageDays.DarkText);
+                }
+                if (field.placeholder is TextMeshProUGUI placeholder)
+                {
+                    StyleFieldText(placeholder, new Color(GarageDays.DarkText.r, GarageDays.DarkText.g,
+                        GarageDays.DarkText.b, 0.5f));
+                }
+
+                field.customCaretColor = true;
+                field.caretColor = GarageDays.Red;
+                field.selectionColor = new Color(GarageDays.Red.r, GarageDays.Red.g, GarageDays.Red.b, 0.35f);
+            }
+            catch (Exception e)
+            {
+                Warn(e);
+            }
+        }
+
+        private static void StyleFieldText(TMP_Text text, Color color)
+        {
+            if (GarageDays.TypeFont != null)
+            {
+                text.font = GarageDays.TypeFont;
+            }
+            text.color = color;
+        }
+
         private static void StyleMessage(TextMeshProUGUI message)
         {
             if (GarageDays.TypeFont != null)

@@ -137,6 +137,8 @@ namespace YARG.Career.Menus
             await WaitForNoDialog(ct);
             string entered = null;
             var dialog = DialogManager.Instance.ShowRenameDialog(title, value => entered = value);
+            DialogSkin.Apply(dialog, null, null, story: false);
+            DialogSkin.StyleInput(dialog);
             await LeaveTextFieldUnfocused(dialog);
             await dialog.WaitUntilClosed();
             ct.ThrowIfCancellationRequested();
