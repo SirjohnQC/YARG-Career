@@ -11,11 +11,13 @@ namespace YARG.Career.Story
     /// </summary>
     public static class CareerSoundNames
     {
-        // venue<n>_<a>[-<b>][-]star[s], e.g. venue1_2-3-stars, venue1_4-5star, venue2_1-star, venue2_1star.
-        private static readonly Regex WinName = new Regex(@"^venue([1-9][0-9]*)_([0-5])(?:-([0-5]))?-?stars?$",
+        // (venue<n>|any)_<a>[-<b>][-]star[s][_<take>], e.g. venue1_2-3-stars, venue2_1star, any_2-4-stars_3.
+        // "any" plays at every venue; a venue's own line beats it. Takes of the same range are picked at random.
+        private static readonly Regex WinName = new Regex(
+            @"^(?:venue([1-9][0-9]*)|any)_([0-5])(?:-([0-5]))?-?stars?(?:_[0-9]+)?$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        /// <summary>Reads a win-sound name: its 1-based venue and the star range it covers.</summary>
+        /// <summary>Reads a win-sound name: its 1-based venue (0 for "any") and the star range it covers.</summary>
         public static bool TryParseWin(string nameWithoutExtension, out int venue, out int minStars, out int maxStars)
         {
             venue = minStars = maxStars = 0;
@@ -30,7 +32,8 @@ namespace YARG.Career.Story
             }
             int lo = m.Groups[2].Value[0] - '0';
             int hi = m.Groups[3].Success ? m.Groups[3].Value[0] - '0' : lo;
-            if (lo > hi || !int.TryParse(m.Groups[1].Value, out int v))
+            int v = 0;
+            if (lo > hi || (m.Groups[1].Success && !int.TryParse(m.Groups[1].Value, out v)))
             {
                 return false;
             }
@@ -42,32 +45,46 @@ namespace YARG.Career.Story
 
         /// <summary>
         /// The win sound for a gig at <paramref name="tierIndex"/> (0-based) with <paramref name="stars"/>, or null.
-        /// When several ranges cover it, the narrowest wins; on a tie, the ordinal-first name.
+        /// The venue's own lines beat "any" lines. When several ranges cover it, the narrowest wins; among equal
+        /// matches (takes) <paramref name="rng"/> picks one, or the ordinal-first name when it is null.
         /// </summary>
-        public static string PickWin(IEnumerable<string> namesWithoutExtension, int tierIndex, int stars)
+        public static string PickWin(IEnumerable<string> namesWithoutExtension, int tierIndex, int stars,
+            Random rng = null)
         {
             if (namesWithoutExtension == null)
             {
                 return null;
             }
-            stars = System.Math.Min(stars, 5); // gold stars (6) count as a 5-star pass
-            string best = null;
+            stars = Math.Min(stars, 5); // gold stars (6) count as a 5-star pass
+            var best = new List<string>();
+            bool bestOwn = false;
             int bestWidth = int.MaxValue;
             foreach (var name in namesWithoutExtension)
             {
-                if (!TryParseWin(name, out int venue, out int lo, out int hi) || venue != tierIndex + 1 ||
-                    stars < lo || stars > hi)
+                if (!TryParseWin(name, out int venue, out int lo, out int hi) ||
+                    (venue != 0 && venue != tierIndex + 1) || stars < lo || stars > hi)
                 {
                     continue;
                 }
+                bool own = venue != 0;
                 int width = hi - lo;
-                if (width < bestWidth || (width == bestWidth && string.CompareOrdinal(name, best) < 0))
+                if (own != bestOwn ? own : width < bestWidth)
                 {
-                    best = name;
+                    best.Clear();
+                    bestOwn = own;
                     bestWidth = width;
                 }
+                if (own == bestOwn && width == bestWidth)
+                {
+                    best.Add(name);
+                }
             }
-            return best;
+            if (best.Count == 0)
+            {
+                return null;
+            }
+            best.Sort(string.CompareOrdinal);
+            return rng == null ? best[0] : best[rng.Next(best.Count)];
         }
 
         /// <summary>

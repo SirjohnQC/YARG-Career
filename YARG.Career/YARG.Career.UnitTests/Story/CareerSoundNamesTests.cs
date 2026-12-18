@@ -75,6 +75,49 @@ namespace YARG.Career.UnitTests.Story
                 Is.EqualTo("venue1_2-3-stars"));
         }
 
+        [Test]
+        public void TryParseWin_AnyVenueAndTakes()
+        {
+            Assert.That(CareerSoundNames.TryParseWin("any_2-4-stars_3", out int v, out int lo, out int hi), Is.True);
+            Assert.That((v, lo, hi), Is.EqualTo((0, 2, 4)));
+            Assert.That(CareerSoundNames.TryParseWin("any_5-stars", out v, out lo, out hi), Is.True);
+            Assert.That((v, lo, hi), Is.EqualTo((0, 5, 5)));
+            Assert.That(CareerSoundNames.TryParseWin("venue2_1-star_12", out v, out lo, out hi), Is.True);
+            Assert.That((v, lo, hi), Is.EqualTo((2, 1, 1)));
+            Assert.That(CareerSoundNames.TryParseWin("any_stars", out _, out _, out _), Is.False);
+        }
+
+        [Test]
+        public void PickWin_AnyVenuePlaysEverywhere()
+        {
+            var names = new[] { "any_1-star_1", "any_2-4-stars_1", "any_5-stars_1" };
+            Assert.That(CareerSoundNames.PickWin(names, 0, 1), Is.EqualTo("any_1-star_1"));
+            Assert.That(CareerSoundNames.PickWin(names, 3, 3), Is.EqualTo("any_2-4-stars_1"));
+            Assert.That(CareerSoundNames.PickWin(names, 7, 6), Is.EqualTo("any_5-stars_1"));
+            Assert.That(CareerSoundNames.PickWin(names, 0, 0), Is.Null);
+        }
+
+        [Test]
+        public void PickWin_VenueLineBeatsAnyVenue()
+        {
+            var names = new[] { "any_2-4-stars_1", "venue2_1-5-stars" };
+            Assert.That(CareerSoundNames.PickWin(names, 1, 3), Is.EqualTo("venue2_1-5-stars"));
+            Assert.That(CareerSoundNames.PickWin(names, 0, 3), Is.EqualTo("any_2-4-stars_1"));
+        }
+
+        [Test]
+        public void PickWin_RandomTakeAmongEqualMatches()
+        {
+            var names = new[] { "any_2-4-stars_1", "any_2-4-stars_2", "any_2-4-stars_3", "any_1-5-stars" };
+            var seen = new HashSet<string>();
+            var rng = new System.Random(7);
+            for (int i = 0; i < 200; i++)
+            {
+                seen.Add(CareerSoundNames.PickWin(names, 0, 3, rng));
+            }
+            Assert.That(seen, Is.EquivalentTo(new[] { "any_2-4-stars_1", "any_2-4-stars_2", "any_2-4-stars_3" }));
+        }
+
         private static AttemptRecord Attempt(string hash, bool passed) =>
             new AttemptRecord { SongHash = hash, Passed = passed };
 

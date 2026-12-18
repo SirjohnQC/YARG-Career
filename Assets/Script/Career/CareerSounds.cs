@@ -142,7 +142,7 @@ namespace YARG.Career
                         names.Add(Path.GetFileNameWithoutExtension(file));
                     }
                 }
-                var pick = CareerSoundNames.PickWin(names, tierIndex, stars);
+                var pick = CareerSoundNames.PickWin(names, tierIndex, stars, WinRandom);
                 return pick != null ? PlayFile("winning", pick) : 0;
             }
             catch (Exception e)
@@ -151,6 +151,8 @@ namespace YARG.Career
                 return 0;
             }
         }
+
+        private static readonly System.Random WinRandom = new();
 
         private static readonly MissSoundPicker MissPicker = new(new System.Random());
         private static List<string> _missTakes;
