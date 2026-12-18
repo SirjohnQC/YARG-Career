@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace YARG.Career.Packs
 {
     /// <summary>
-    /// Which text files are career packs, and which copy wins when the game ships one and the player's song
-    /// folders hold another with the same file name.
+    /// Which text files are career packs, and which copy wins when the game ships a pack and the player's
+    /// song folders hold an edited copy of it.
     /// </summary>
     public static class PackFiles
     {
@@ -35,35 +36,25 @@ namespace YARG.Career.Packs
             return false;
         }
 
-        /// <summary>
-        /// Song-folder packs first (the first of a file name wins), then built-in packs whose file name no
-        /// song-folder pack has, so an edited copy in the songs folder replaces the game's copy.
-        /// </summary>
-        public static List<string> Pick(IEnumerable<string> builtIn, IEnumerable<string> songFolders)
-        {
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var picked = new List<string>();
-            foreach (string path in songFolders)
-            {
-                if (seen.Add(NameOf(path)))
-                {
-                    picked.Add(path);
-                }
-            }
-            foreach (string path in builtIn)
-            {
-                if (seen.Add(NameOf(path)))
-                {
-                    picked.Add(path);
-                }
-            }
-            return picked;
-        }
+        /// <summary>The file name players give their own setlists, e.g. yarg-career-setlist.txt.</summary>
+        public const string SetlistName = "yarg-career-setlist";
 
-        private static string NameOf(string path)
+        /// <summary>A .txt whose name starts with yarg-career-setlist (any case, anything after it).</summary>
+        public static bool IsSetlistName(string fileName)
+            => fileName != null
+               && fileName.StartsWith(SetlistName, StringComparison.OrdinalIgnoreCase)
+               && fileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Every song-folder pack, then the game's packs whose pack name no song-folder pack uses, so an
+        /// edited copy in the songs folder replaces the game's pack.
+        /// </summary>
+        public static List<CareerPack> Merge(IEnumerable<CareerPack> builtIn, IEnumerable<CareerPack> songFolders)
         {
-            int cut = Math.Max(path.LastIndexOf('/'), path.LastIndexOf('\\'));
-            return path.Substring(cut + 1);
+            var merged = new List<CareerPack>(songFolders);
+            var names = new HashSet<string>(merged.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+            merged.AddRange(builtIn.Where(p => !names.Contains(p.Name)));
+            return merged;
         }
     }
 }

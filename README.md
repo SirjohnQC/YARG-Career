@@ -55,10 +55,11 @@ A pack is a ready-made tour: eight venues, each with four songs and an encore. T
 New Career and change the **Songs** row to the pack you want.
 
 Packs are plain text files kept with your songs. The first time you open New Career, the game copies its
-packs to a `Career Packs` folder inside your first song folder (the one set in Settings), so you can edit
-them in any text editor. You can put a pack `.txt` anywhere in your song folders: any text file whose first
-line is `pack:` counts, and it shows up in the Songs row the next time you open New Career. A pack in your
-song folders replaces the game's pack of the same file name. The format is simple:
+setlist to `Career Packs/yarg-career-setlist.txt` inside your first song folder (the one set in Settings), so
+you can edit it in any text editor. To make your own, copy that file anywhere in your song folders and give
+it a name that starts with `yarg-career-setlist` (for example `yarg-career-setlist-metal.txt`). It shows up in
+the Songs row the next time you open New Career. A setlist with the same `pack:` name as the game's replaces
+it. The format is simple:
 
 ```text
 pack: My Pack

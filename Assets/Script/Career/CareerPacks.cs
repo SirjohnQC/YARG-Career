@@ -26,58 +26,84 @@ namespace YARG.Career
         private const long MaxPackBytes = 64 * 1024;
 
         private static string Root => Path.Combine(Application.streamingAssetsPath, "career", "packs");
-        private static string SeededMarker => Path.Combine(PathHelper.PersistentDataPath, "career", "packs-copied");
+        private static string CopiedMarker => Path.Combine(PathHelper.PersistentDataPath, "career", "setlist-copied");
 
         /// <summary>
-        /// Reads every pack file, sorted by name. A pack in a song folder replaces the game's pack of the same
-        /// file name. <paramref name="failed"/> counts the pack files that could not be read (each one is
-        /// logged); text files that are not packs are skipped quietly.
+        /// Reads every pack, sorted by name. In the song folders, a pack is any yarg-career-setlist*.txt, or any
+        /// small .txt whose first real line is "pack:"; other text files are skipped quietly. A song-folder pack
+        /// replaces the game's pack of the same pack name. <paramref name="failed"/> counts the packs that could
+        /// not be read (each one is logged).
         /// </summary>
         public static IReadOnlyList<CareerPack> Load(out int failed)
         {
-            failed = 0;
-            var packs = new List<CareerPack>();
-            string[] builtIn = ListBuiltIn();
-            CopyToSongFolderOnce(builtIn);
-
-            var texts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var fromSongs = new List<string>();
-            foreach (string folder in SongFolders())
+            int errors = 0;
+            void Fail(string path, string error)
             {
-                foreach (string path in PackFilesIn(folder))
-                {
-                    string text = ReadSmall(path);
-                    if (text != null && PackFiles.IsPackText(text))
-                    {
-                        texts[path] = text;
-                        fromSongs.Add(path);
-                    }
-                }
-            }
-
-            foreach (string path in PackFiles.Pick(builtIn, fromSongs))
-            {
-                string error;
-                try
-                {
-                    string text = texts.TryGetValue(path, out var known) ? known : File.ReadAllText(path);
-                    var result = PackParser.Parse(Path.GetFileName(path), text);
-                    if (result.Ok)
-                    {
-                        packs.Add(result.Pack);
-                        continue;
-                    }
-                    error = result.Error;
-                }
-                catch (Exception e)
-                {
-                    error = $"{Path.GetFileName(path)}: {e.Message}";
-                }
-                failed++;
+                errors++;
                 YargLogger.LogWarning($"Career pack ({path}): " + error);
             }
 
-            return packs.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            string[] builtInFiles = ListBuiltIn();
+            var builtIn = new List<CareerPack>();
+            foreach (string path in builtInFiles)
+            {
+                var pack = Read(path, null, Fail);
+                if (pack != null)
+                {
+                    builtIn.Add(pack);
+                }
+            }
+
+            var fromSongs = new List<CareerPack>();
+            foreach (string folder in SongFolders())
+            {
+                foreach (string path in TextFilesIn(folder))
+                {
+                    bool named = PackFiles.IsSetlistName(Path.GetFileName(path));
+                    string text = ReadSmall(path);
+                    if (text == null)
+                    {
+                        if (named)
+                        {
+                            Fail(path, "could not read the file (or it is over 64 KB)");
+                        }
+                        continue;
+                    }
+                    if (!named && !PackFiles.IsPackText(text))
+                    {
+                        continue;
+                    }
+                    var pack = Read(path, text, Fail);
+                    if (pack != null)
+                    {
+                        pack.FileName = path; // several song folders can each hold a yarg-career-setlist.txt
+                        fromSongs.Add(pack);
+                    }
+                }
+            }
+
+            fromSongs.AddRange(CopyToSongFolderOnce(builtInFiles, builtIn, fromSongs));
+            failed = errors;
+            return PackFiles.Merge(builtIn, fromSongs)
+                .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        private static CareerPack Read(string path, string text, Action<string, string> fail)
+        {
+            try
+            {
+                var result = PackParser.Parse(Path.GetFileName(path), text ?? File.ReadAllText(path));
+                if (result.Ok)
+                {
+                    return result.Pack;
+                }
+                fail(path, result.Error);
+            }
+            catch (Exception e)
+            {
+                fail(path, e.Message);
+            }
+            return null;
         }
 
         private static string[] ListBuiltIn()
@@ -106,7 +132,7 @@ namespace YARG.Career
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        private static IEnumerable<string> PackFilesIn(string folder)
+        private static IEnumerable<string> TextFilesIn(string folder)
         {
             try
             {
@@ -134,36 +160,61 @@ namespace YARG.Career
         }
 
         /// <summary>
-        /// The first time, copies the game's packs to "Career Packs" in the first song folder, so the player
-        /// can open and edit them next to their songs. Done once: a deleted copy is not brought back.
+        /// The first time, copies the game's packs to "Career Packs" in the first song folder as
+        /// yarg-career-setlist.txt, so players can open, edit and copy it next to their songs. Done once: a
+        /// deleted copy is not brought back. Packs the song folders already hold (same pack name) are skipped.
+        /// Returns the copies made, already read.
         /// </summary>
-        private static void CopyToSongFolderOnce(string[] builtIn)
+        private static List<CareerPack> CopyToSongFolderOnce(string[] files, List<CareerPack> builtIn,
+            List<CareerPack> fromSongs)
         {
+            var copies = new List<CareerPack>();
             try
             {
                 string first = SongFolders().FirstOrDefault();
-                if (first == null || builtIn.Length == 0 || File.Exists(SeededMarker))
+                if (first == null || builtIn.Count == 0 || File.Exists(CopiedMarker))
                 {
-                    return;
+                    return copies;
                 }
                 string target = Path.Combine(first, SongFolderName);
-                Directory.CreateDirectory(target);
-                foreach (string path in builtIn)
+                var have = new HashSet<string>(fromSongs.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < files.Length; i++)
                 {
-                    string copy = Path.Combine(target, Path.GetFileName(path));
-                    if (!File.Exists(copy))
+                    var pack = builtIn.FirstOrDefault(p =>
+                        string.Equals(p.FileName, Path.GetFileName(files[i]), StringComparison.OrdinalIgnoreCase));
+                    if (pack == null || have.Contains(pack.Name))
                     {
-                        File.Copy(path, copy);
+                        continue;
+                    }
+                    string name = copies.Count == 0
+                        ? PackFiles.SetlistName + ".txt"
+                        : $"{PackFiles.SetlistName}-{Path.GetFileNameWithoutExtension(files[i])}.txt";
+                    string copy = Path.Combine(target, name);
+                    if (File.Exists(copy))
+                    {
+                        continue;
+                    }
+                    Directory.CreateDirectory(target);
+                    File.Copy(files[i], copy);
+                    var read = PackParser.Parse(name, File.ReadAllText(copy));
+                    if (read.Ok)
+                    {
+                        read.Pack.FileName = copy;
+                        copies.Add(read.Pack);
                     }
                 }
-                Directory.CreateDirectory(Path.GetDirectoryName(SeededMarker));
-                File.WriteAllText(SeededMarker, target);
-                YargLogger.LogInfo($"Career: copied the career packs to {target}");
+                Directory.CreateDirectory(Path.GetDirectoryName(CopiedMarker));
+                File.WriteAllText(CopiedMarker, target);
+                if (copies.Count > 0)
+                {
+                    YargLogger.LogInfo($"Career: copied the career setlist to {target}");
+                }
             }
             catch (Exception e)
             {
-                YargLogger.LogException(e, "Career: failed to copy the career packs to the song folder");
+                YargLogger.LogException(e, "Career: failed to copy the career setlist to the song folder");
             }
+            return copies;
         }
 
         /// <summary>Asks which chart site to search for a missing song, then opens it in the browser.</summary>

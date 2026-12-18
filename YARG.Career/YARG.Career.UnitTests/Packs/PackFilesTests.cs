@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using YARG.Career.Packs;
 
@@ -25,20 +26,30 @@ namespace YARG.Career.UnitTests.Packs
         public void IsPackText_PackagingWordIsNot()
             => Assert.That(PackFiles.IsPackText("package: whatever"), Is.False);
 
+        [TestCase("yarg-career-setlist.txt", true)]
+        [TestCase("YARG-Career-Setlist (metal).txt", true)]
+        [TestCase("yarg-career-setlist-emo.TXT", true)]
+        [TestCase("my yarg-career-setlist.txt", false)]
+        [TestCase("yarg-career-setlist.ini", false)]
+        [TestCase("notes.txt", false)]
+        public void IsSetlistName(string name, bool expected)
+            => Assert.That(PackFiles.IsSetlistName(name), Is.EqualTo(expected));
+
         [Test]
-        public void Pick_SongFolderCopyReplacesBuiltIn()
+        public void Merge_SongFolderPackReplacesBuiltInOfSameName()
         {
-            var picked = PackFiles.Pick(
-                new[] { @"C:\game\packs\poppunk.txt", @"C:\game\packs\metal.txt" },
-                new[] { @"D:\Songs\Career Packs\PopPunk.txt" });
-            Assert.That(picked, Is.EqualTo(new[] { @"D:\Songs\Career Packs\PopPunk.txt", @"C:\game\packs\metal.txt" }));
+            var built = new[] { Pack("Pop-Punk", "a"), Pack("Metal", "b") };
+            var songs = new[] { Pack("pop-punk", "c") };
+            Assert.That(PackFiles.Merge(built, songs).Select(p => p.FileName), Is.EqualTo(new[] { "c", "b" }));
         }
 
         [Test]
-        public void Pick_SameNameTwiceInSongFolders_FirstWins()
+        public void Merge_KeepsEverySongFolderPack()
         {
-            var picked = PackFiles.Pick(new string[0], new[] { @"D:\A\x.txt", @"E:\B\x.txt", @"E:\B\y.txt" });
-            Assert.That(picked, Is.EqualTo(new[] { @"D:\A\x.txt", @"E:\B\y.txt" }));
+            var songs = new[] { Pack("Mine", "x1"), Pack("Mine", "x2") };
+            Assert.That(PackFiles.Merge(new CareerPack[0], songs).Count, Is.EqualTo(2));
         }
+
+        private static CareerPack Pack(string name, string file) => new CareerPack { Name = name, FileName = file };
     }
 }
