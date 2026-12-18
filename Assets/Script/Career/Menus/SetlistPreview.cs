@@ -25,7 +25,8 @@ namespace YARG.Career.Menus
         /// <summary>Starts the song's preview, unless it's already the one playing. Null stops the preview.</summary>
         public void Play(TierSong song)
         {
-            if (song == null)
+            // A missing pack spot has nothing to preview.
+            if (song == null || !song.IsInstalled)
             {
                 Stop(fade: true);
                 return;

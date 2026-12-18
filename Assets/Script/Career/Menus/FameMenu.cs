@@ -1,10 +1,13 @@
 using System.Collections.Generic;
+using System.Linq;
+using Cysharp.Threading.Tasks;
 using TMPro;
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using YARG.Career.Model;
+using YARG.Career.Packs;
 using YARG.Career.Progression;
 using YARG.Career.Story;
 using YARG.Core.Input;
@@ -204,7 +207,8 @@ namespace YARG.Career.Menus
 
         private void BuildMore()
         {
-            var more = FameReport.WhereToGetMore(_save);
+            // A missing pack spot can't be played, so it is no place to get more.
+            var more = FameReport.WhereToGetMore(_save, int.MaxValue).Where(l => l.Song.IsInstalled).Take(6).ToList();
             _moreEmpty.gameObject.SetActive(more.Count == 0);
             float y = OutlinePad;
             foreach (var line in more)
@@ -231,7 +235,20 @@ namespace YARG.Career.Menus
             starsSlot.anchoredPosition = new Vector2(-110, 0);
             starsSlot.sizeDelta = new Vector2(190, 40);
 
-            if (line.Song.Passed)
+            bool missing = !line.Song.IsInstalled;
+            if (missing)
+            {
+                // A pack song the library lacks: no stars, no fame number.
+                text.alpha = 0.45f;
+                var none = GarageDays.Text("NotInstalled", starsSlot, GarageDays.TypeFont, 22,
+                    new Color(GarageDays.DarkText.r, GarageDays.DarkText.g, GarageDays.DarkText.b, 0.6f));
+                none.text = "not installed";
+                none.alignment = TextAlignmentOptions.MidlineRight;
+                none.textWrappingMode = TextWrappingModes.NoWrap;
+                none.overflowMode = TextOverflowModes.Overflow;
+                GarageDays.Stretch(none.rectTransform);
+            }
+            else if (line.Song.Passed)
             {
                 var stars = GarageDays.Stars(starsSlot, line.Song.BestStars, 5, 26);
                 stars.anchorMin = stars.anchorMax = new Vector2(1, 0.5f);
@@ -247,7 +264,7 @@ namespace YARG.Career.Menus
                 GarageDays.Stretch(none.rectTransform);
             }
 
-            var fame = GarageDays.Hand(row.transform, number, 34, GarageDays.Red);
+            var fame = GarageDays.Hand(row.transform, missing ? "" : number, 34, GarageDays.Red);
             fame.alignment = TextAlignmentOptions.MidlineRight;
             fame.textWrappingMode = TextWrappingModes.NoWrap;
             fame.overflowMode = TextOverflowModes.Overflow;
@@ -257,10 +274,18 @@ namespace YARG.Career.Menus
             rect.sizeDelta = new Vector2(96, 40);
             rect.anchoredPosition = new Vector2(-8, 0);
 
-            row.OpensPage = true;
+            row.OpensPage = !missing;
             row.OnConfirm = () =>
             {
-                if (!Busy)
+                if (Busy)
+                {
+                    return;
+                }
+                if (missing)
+                {
+                    SearchMissing(line.Song).Forget();
+                }
+                else
                 {
                     OpenSong(line);
                 }
@@ -343,6 +368,25 @@ namespace YARG.Career.Menus
             }
             CareerMenus.Tier.SetContext(_save, line.TierIndex, null, null, line.Song.SongHash);
             TurnForward(() => Manager.PushMenu(MenuManager.Menu.CareerTier));
+        }
+
+        private async UniTaskVoid SearchMissing(TierSong song)
+        {
+            Busy = true;
+            try
+            {
+                var spelling = song.Spellings != null && song.Spellings.Count > 0
+                    ? song.Spellings[0]
+                    : new PackSpelling { Artist = song.Artist ?? "", Title = song.Title ?? "" };
+                await CareerPacks.ShowSearch(spelling, Lifetime);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                Busy = false;
+            }
         }
 
         /// <summary>A click on a column's empty area or its rows while unfocused: focuses that column.</summary>

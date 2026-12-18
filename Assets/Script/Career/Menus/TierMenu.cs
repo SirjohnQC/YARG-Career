@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using YARG.Career.Model;
+using YARG.Career.Packs;
 using YARG.Career.Progression;
 using YARG.Career.Setlist;
 using YARG.Career.Story;
@@ -124,7 +125,11 @@ namespace YARG.Career.Menus
         protected override List<NavigationScheme.Entry> BuildScheme()
         {
             var entries = base.BuildScheme();
-            entries.Add(new NavigationScheme.Entry(MenuAction.Yellow, "Menu.Common.Reroll", RerollSelected));
+            // A pack's setlist is the pack's: no rerolls.
+            if (_save == null || !_save.IsPack)
+            {
+                entries.Add(new NavigationScheme.Entry(MenuAction.Yellow, "Menu.Common.Reroll", RerollSelected));
+            }
             return entries;
         }
 
@@ -197,7 +202,7 @@ namespace YARG.Career.Menus
             {
                 // The one or two weakest passed songs under four stars: where replays pay most.
                 foreach (var song in tier.Songs.Concat(new[] { tier.Encore })
-                    .Where(Fame.RoomToGrow)
+                    .Where(x => x != null && x.IsInstalled && Fame.RoomToGrow(x))
                     .OrderBy(x => Fame.SongFame(Fame.BestStars(x)))
                     .Take(2))
                 {
@@ -209,6 +214,11 @@ namespace YARG.Career.Menus
             for (int i = 0; i < tier.Songs.Count; i++)
             {
                 var s = tier.Songs[i];
+                if (!s.IsInstalled)
+                {
+                    AddMissing($"{i + 1}. {MissingLabel(s)}", s, ref y);
+                    continue;
+                }
                 AddSong($"{i + 1}. {SongLabel(s)}", s, () => Play(s, false), SongDetails(s), ref y);
             }
 
@@ -222,14 +232,18 @@ namespace YARG.Career.Menus
                     new Vector2(12, -y - SeparatorHeight / 2f - 3f), new Vector2(-12, -y - SeparatorHeight / 2f + 3f));
                 y += SeparatorHeight;
 
-                if (CareerProgress.IsEncoreUnlocked(tier))
+                if (CareerProgress.IsEncoreUnlocked(tier) && !encore.IsInstalled)
+                {
+                    AddMissing("Encore: " + MissingLabel(encore), encore, ref y);
+                }
+                else if (CareerProgress.IsEncoreUnlocked(tier))
                 {
                     AddSong("Encore: " + SongLabel(encore), encore, () => Play(encore, true), SongDetails(encore), ref y);
                 }
                 else
                 {
                     var row = AddSong("Encore: ???", null, () => { if (!Busy) EncoreLocked().Forget(); },
-                        $"Encore\nPass all {tier.Songs.Count} songs to unlock it.", ref y);
+                        $"Encore\n{EncoreUnlockText()} to unlock it.", ref y);
                     row.Label.alpha = 0.45f;
                     var stamp = GarageDays.Stamp(row.Stars, "LOCKED", -6f);
                     GarageDays.Stretch((RectTransform) stamp.transform.parent, 30, -4, 20, -4);
@@ -243,6 +257,58 @@ namespace YARG.Career.Menus
         }
 
         private readonly HashSet<TierSong> _roomToGrow = new();
+
+        /// <summary>
+        /// A pack spot the player's library lacks: dimmed like the locked encore, no stars or fame; pressing it
+        /// offers a chart search.
+        /// </summary>
+        private void AddMissing(string label, TierSong song, ref float y)
+        {
+            var row = AddSong(label, null, () => { if (!Busy) SearchMissing(song).Forget(); },
+                "Not installed. Press to search chart sites. Locked spots don't block the tour.", ref y);
+            row.Label.alpha = 0.45f;
+        }
+
+        private static string MissingLabel(TierSong song)
+        {
+            return $"{song.Artist} - {song.Title}  · not installed";
+        }
+
+        /// <summary>"Pass all N songs", counting only installed songs in a pack (missing spots don't block).</summary>
+        private string EncoreUnlockText()
+        {
+            if (_save.IsPack)
+            {
+                int installed = Tier.Songs.Count(x => x.IsInstalled);
+                return $"Pass all {installed} installed songs";
+            }
+            return $"Pass all {Tier.Songs.Count} songs";
+        }
+
+        private async UniTaskVoid SearchMissing(TierSong song)
+        {
+            Busy = true;
+            _preview.Stop(fade: true);
+            try
+            {
+                var spelling = song.Spellings != null && song.Spellings.Count > 0
+                    ? song.Spellings[0]
+                    : new PackSpelling { Artist = song.Artist ?? "", Title = song.Title ?? "" };
+                await CareerPacks.ShowSearch(spelling, Lifetime);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e)
+            {
+                YargLogger.LogException(e, "Career: chart search failed");
+            }
+            finally
+            {
+                Busy = false;
+                PreviewSelected();
+            }
+        }
 
         private (TextMeshProUGUI Label, RectTransform Stars) AddSong(string label, TierSong song, Action confirm,
             string details, ref float y)
@@ -580,6 +646,7 @@ namespace YARG.Career.Menus
             var ct = Lifetime;
             int replaced = 0;
             string error = null;
+            int installedBefore = InstalledSpots();
 
             BackCancelsBusy = true;
             SetProgress(0f);
@@ -601,8 +668,18 @@ namespace YARG.Career.Menus
             }
             ct.ThrowIfCancellationRequested();
 
+            // Re-matching can also open venues (no event), so the setlist redraws either way.
             Render(SelectedRow);
-            if (replaced > 0)
+            if (replaced > 0 && _save.IsPack)
+            {
+                // The count covers both directions; only when every change was a song arriving say so.
+                bool onlyArrived = InstalledSpots() - installedBefore == replaced;
+                string text = !onlyArrived
+                    ? $"Your library changed: {replaced} setlist spots updated."
+                    : replaced == 1 ? "1 song is now installed." : $"{replaced} songs are now installed.";
+                await CareerDialogs.MessageAsync("Setlist updated", text, ct);
+            }
+            else if (replaced > 0)
             {
                 await CareerDialogs.MessageAsync("Setlist updated",
                     replaced == 1 ? "A song left your library and was replaced." : $"{replaced} songs left your library and were replaced.", ct);
@@ -613,9 +690,16 @@ namespace YARG.Career.Menus
             }
         }
 
+        /// <summary>Installed spots across the whole career (songs and encores).</summary>
+        private int InstalledSpots()
+        {
+            return _save.Tiers.Sum(t => t.Songs.Count(x => x.IsInstalled) + (t.Encore != null && t.Encore.IsInstalled ? 1 : 0));
+        }
+
         private void Play(TierSong song, bool encore)
         {
-            if (Busy)
+            // A missing pack spot has no song to launch.
+            if (Busy || song == null || !song.IsInstalled)
             {
                 return;
             }
@@ -634,7 +718,7 @@ namespace YARG.Career.Menus
 
         private async UniTaskVoid EncoreLocked()
         {
-            await ShowMessage("Encore locked", $"Pass all {Tier.Songs.Count} songs to unlock the encore.");
+            await ShowMessage("Encore locked", $"{EncoreUnlockText()} to unlock the encore.");
         }
 
         private async UniTask ShowMessage(string title, string text)

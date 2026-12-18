@@ -5,6 +5,7 @@ using System.Linq;
 using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using YARG.Career.Model;
+using YARG.Career.Packs;
 using YARG.Career.Persistence;
 using YARG.Career.Progression;
 using YARG.Career.Setlist;
@@ -32,13 +33,30 @@ namespace YARG.Career.Menus
         {
             _slot = slot;
             _bandName = null;
-            // Every new career starts on the whole library; picking songs is opt-in.
-            _pickOwn = false;
+            // Every new career starts on the whole library; picking songs or a pack is opt-in.
+            _source = SourceLibrary;
             _returnToSongs = false;
         }
 
-        // Songs: the whole library, or only the songs ticked in the song picker.
-        private bool _pickOwn;
+        // Songs: the whole library (0), only the songs ticked in the song picker (1), or a career pack (2+).
+        private const int SourceLibrary = 0;
+        private const int SourceCustom = 1;
+        private const int SourceFirstPack = 2;
+        private int _source;
+        private IReadOnlyList<CareerPack> _packs;
+        private int _packsFailed;
+
+        // The selected pack's readiness, for the instrument and difficulty it was checked with.
+        private PackReadiness _readiness;
+        private CareerPack _readinessPack;
+        private Instrument _readinessInstrument;
+        private Difficulty _readinessDifficulty;
+
+        private bool PickOwn => _source == SourceCustom;
+
+        private CareerPack Pack => _packs != null && _source >= SourceFirstPack && _source - SourceFirstPack < _packs.Count
+            ? _packs[_source - SourceFirstPack]
+            : null;
         private List<string> _picks;
         private PickerList _lastList;
         private Instrument _lastInstrument;
@@ -140,8 +158,8 @@ namespace YARG.Career.Menus
             _instrumentControl.OnLeft = () => Guarded(() => ChangeInstrument(-1));
             _instrumentControl.OnRight = () => Guarded(() => ChangeInstrument(1));
             _songsControl.OnConfirm = () => Guarded(PressSongs);
-            _songsControl.OnLeft = () => Guarded(FlipSongs);
-            _songsControl.OnRight = () => Guarded(FlipSongs);
+            _songsControl.OnLeft = () => Guarded(() => FlipSongs(-1));
+            _songsControl.OnRight = () => Guarded(() => FlipSongs(1));
             _startControl.OnConfirm = () => Guarded(() =>
             {
                 _startControl.Stamp();
@@ -181,6 +199,10 @@ namespace YARG.Career.Menus
 
         protected override void OnShown()
         {
+            if (_packs == null)
+            {
+                _packs = CareerPacks.Load(out _packsFailed);
+            }
             Refresh();
             SelectRow(_returnToSongs ? SongsRow : DifficultyRow);
             _returnToSongs = false;
@@ -210,14 +232,13 @@ namespace YARG.Career.Menus
             _selectDifficulty(Array.IndexOf(CareerFlow.OfferedDifficulties, _difficulty));
             _instrumentText.text = instrument;
             _songsText.text = SongsText();
-            _songsControl.OpensPage = _pickOwn;
+            _songsControl.OpensPage = PickOwn;
 
             SetDetails(_bandControl, "Your band's name. Press to rename.  ·  " + playerLine);
             SetDetails(_difficultyControl,
                 "Songs are picked from your library at this difficulty. Left/Right or press to change.  ·  " + playerLine);
             SetDetails(_instrumentControl, "Guitar or bass. Left/Right or press to change.  ·  " + playerLine);
-            SetDetails(_songsControl,
-                "Build the tour from your whole library, or only from songs you pick. Left/Right to switch, press to pick.");
+            SetDetails(_songsControl, SongsDetails());
             SetDetails(_startControl, $"Slot {_slot}  ·  {band}  ·  {instrument} on {difficulty}  ·  {playerLine}");
         }
 
@@ -251,6 +272,7 @@ namespace YARG.Career.Menus
             Refresh();
             _instrumentControl.Stamp();
             NudgePaper();
+            CheckSelectedPack();
         }
 
         private void ChangeDifficulty(int delta)
@@ -260,11 +282,17 @@ namespace YARG.Career.Menus
             Refresh();
             _difficultyControl.Stamp();
             NudgePaper();
+            CheckSelectedPack();
         }
 
         private string SongsText()
         {
-            if (!_pickOwn)
+            var pack = Pack;
+            if (pack != null)
+            {
+                return $"PACK · {pack.Name}";
+            }
+            if (!PickOwn)
             {
                 return "WHOLE LIBRARY";
             }
@@ -280,26 +308,173 @@ namespace YARG.Career.Menus
             return _picks ??= PicksStore.Load(CareerRuntime.CareerDir);
         }
 
-        private void FlipSongs()
+        private string SongsDetails()
         {
-            _pickOwn = !_pickOwn;
+            string details;
+            var pack = Pack;
+            if (pack != null)
+            {
+                var parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(pack.By))
+                {
+                    parts.Add("by " + pack.By);
+                }
+                if (!string.IsNullOrWhiteSpace(pack.About))
+                {
+                    parts.Add(pack.About);
+                }
+                parts.Add(ReadinessFresh(pack) ? PackTiers.ReadinessText(_readiness) : "Checking your library…");
+                details = string.Join("  ·  ", parts);
+            }
+            else
+            {
+                details = "Build the tour from your whole library, only from songs you pick, or from a career pack. "
+                    + "Left/Right to switch, press to pick.";
+            }
+            if (_packsFailed > 0)
+            {
+                details += _packsFailed == 1
+                    ? "  ·  1 pack could not be read: see log"
+                    : $"  ·  {_packsFailed} packs could not be read: see log";
+            }
+            return details;
+        }
+
+        /// <summary>Whether the cached readiness is for this pack at the current instrument and difficulty.</summary>
+        private bool ReadinessFresh(CareerPack pack)
+        {
+            return _readiness != null && _readinessPack == pack && _readinessInstrument == _instrument
+                && _readinessDifficulty == _difficulty;
+        }
+
+        /// <summary>Left/Right on SONGS: whole library, pick my own, then each pack, round and round.</summary>
+        private void FlipSongs(int delta)
+        {
+            int count = SourceFirstPack + (_packs?.Count ?? 0);
+            _source = ((_source + delta) % count + count) % count;
             Refresh();
             _songsControl.Stamp();
             NudgePaper();
+            CheckSelectedPack();
         }
 
-        /// <summary>Green on SONGS: switch to picking, or (already picking) open the song picker.</summary>
+        /// <summary>Green on SONGS: switch to picking, or (already picking) open the song picker. Nothing extra on a pack.</summary>
         private void PressSongs()
         {
-            if (!_pickOwn)
+            if (Pack != null)
             {
-                _pickOwn = true;
+                return;
+            }
+            if (!PickOwn)
+            {
+                _source = SourceCustom;
                 Refresh();
                 _songsControl.Stamp();
                 NudgePaper();
                 return;
             }
             OpenPicker().Forget();
+        }
+
+        /// <summary>Works out the selected pack's readiness (unless already known) and shows it on the Songs line.</summary>
+        private void CheckSelectedPack()
+        {
+            var pack = Pack;
+            if (pack != null && !ReadinessFresh(pack))
+            {
+                ShowReadiness(pack).Forget();
+            }
+        }
+
+        private async UniTaskVoid ShowReadiness(CareerPack pack)
+        {
+            if (await CheckPack(pack) != null)
+            {
+                Refresh();
+            }
+        }
+
+        /// <summary>
+        /// How much of the pack the library covers at the current instrument and difficulty, with the progress bar;
+        /// cached for the Songs line. Null when cancelled (Back, or the menu closed) or when it failed (after telling
+        /// the player).
+        /// </summary>
+        private async UniTask<PackReadiness> CheckPack(CareerPack pack)
+        {
+            var ct = Lifetime;
+            var instrument = _instrument;
+            var difficulty = _difficulty;
+            Busy = true;
+            BackCancelsBusy = true;
+            SetStatus("Checking your library…");
+            SetProgress(0f);
+
+            PackReadiness readiness;
+            try
+            {
+                readiness = await CareerRuntime.Service.PackReadinessAsync(pack, instrument, difficulty, ProgressSink(), ct);
+                await UniTask.SwitchToMainThread();
+                ct.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+            catch (Exception e)
+            {
+                await UniTask.SwitchToMainThread();
+                if (ct.IsCancellationRequested)
+                {
+                    return null;
+                }
+                YargLogger.LogException(e, "Career: failed to check a career pack");
+                Done();
+                await Message("Couldn't read your songs", "Something went wrong: " + e.Message);
+                return null;
+            }
+
+            Done();
+            _readiness = readiness;
+            _readinessPack = pack;
+            _readinessInstrument = instrument;
+            _readinessDifficulty = difficulty;
+            return readiness;
+        }
+
+        /// <summary>
+        /// The pack's first venue is missing songs: lists them, and offers a chart search for the one picked.
+        /// </summary>
+        private async UniTask ShowStartGate(CareerPack pack, PackReadiness readiness)
+        {
+            string venue = pack.Venues.Count > 0 ? pack.Venues[0].Name : "first venue";
+            var names = readiness.MissingFirstVenue.Select(SongName).ToArray();
+            Busy = true;
+            try
+            {
+                int choice = await CareerDialogs.ChoiceAsync(PackTiers.StartGateText(readiness, venue),
+                    string.Join("\n", names), Lifetime, names.Append("Back").ToArray());
+                if (choice >= 0 && choice < names.Length)
+                {
+                    var spellings = readiness.MissingFirstVenue[choice].Spellings;
+                    if (spellings.Count > 0)
+                    {
+                        await CareerPacks.ShowSearch(spellings[0], Lifetime);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                Busy = false;
+            }
+        }
+
+        private static string SongName(PackSong song)
+        {
+            var s = song.Spellings.Count > 0 ? song.Spellings[0] : null;
+            return s == null ? "?" : $"{s.Artist} - {s.Title}";
         }
 
         private async UniTaskVoid OpenPicker()
@@ -400,8 +575,24 @@ namespace YARG.Career.Menus
                 return;
             }
 
+            var pack = Pack;
+            if (pack != null)
+            {
+                var readiness = await CheckPack(pack);
+                if (readiness == null)
+                {
+                    return;
+                }
+                Refresh();
+                if (!readiness.CanStart)
+                {
+                    await ShowStartGate(pack, readiness);
+                    return;
+                }
+            }
+
             List<string> pool = null;
-            if (_pickOwn)
+            if (PickOwn)
             {
                 var eligible = await ScoreLibrary();
                 if (eligible == null)
@@ -428,7 +619,7 @@ namespace YARG.Career.Menus
             try
             {
                 (result, save) = await CareerRuntime.Service.CreateAsync(_slot, profile.Id, band, _instrument,
-                    _difficulty, Environment.TickCount, ProgressSink(), ct, pool);
+                    _difficulty, Environment.TickCount, ProgressSink(), ct, pool, pack);
                 await UniTask.SwitchToMainThread();
                 ct.ThrowIfCancellationRequested();
             }
@@ -457,6 +648,25 @@ namespace YARG.Career.Menus
                 case CreateResult.NotEnoughSongs:
                     await Message("Not enough songs", CareerFlow.NotEnoughSongsMessage(_instrument, _difficulty));
                     return;
+                case CreateResult.FirstVenueMissing:
+                {
+                    // The library changed since the check: show what is missing now.
+                    var readiness = await CheckPack(pack);
+                    if (readiness == null)
+                    {
+                        return;
+                    }
+                    Refresh();
+                    if (readiness.CanStart)
+                    {
+                        await Message("Your library changed", "Your songs changed while the tour was being set up. Try again.");
+                    }
+                    else
+                    {
+                        await ShowStartGate(pack, readiness);
+                    }
+                    return;
+                }
                 case CreateResult.SlotOccupied:
                     await Message("Slot taken", $"Slot {_slot} already has a career.");
                     if (!ct.IsCancellationRequested)
