@@ -546,9 +546,9 @@ venue: Arena Support Slot
 mood: Endurance tests: relentless riffs, tricky syncopation, and crowd-shattering breakdowns.
 System of a Down - Toxicity
 Bullet for My Valentine - Tears Don't Fall
-Bring Me The Horizon - Shadow Moses
+Asking Alexandria - The Final Episode (Let's Change the Channel) | Asking Alexandria - The Final Episode
 Falling in Reverse - Just Like You
-encore: A Day To Remember - All Signs Point to Lauderdale
+encore: Avenged Sevenfold - Bat Country
 
 venue: Mainstage Festival Headliner
 mood: The climax of the career: iconic, demanding charts that combine every style from the tour.
