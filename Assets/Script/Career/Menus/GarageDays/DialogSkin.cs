@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -177,6 +177,14 @@ namespace YARG.Career.Menus
                 {
                     StyleFieldText(placeholder, new Color(GarageDays.DarkText.r, GarageDays.DarkText.g,
                         GarageDays.DarkText.b, 0.5f));
+                }
+
+                // YARG adds Cancel first and Confirm last; stamp Confirm as the main choice.
+                var buttons = dialog.GetComponentsInChildren<ColoredButton>(true);
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    buttons[i].SetBackgroundAndTextColor(i == buttons.Length - 1 ? GarageDays.Red : GarageDays.Brown,
+                        GarageDays.Paper, GarageDays.DarkText);
                 }
 
                 field.customCaretColor = true;

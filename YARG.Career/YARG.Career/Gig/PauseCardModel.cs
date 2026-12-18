@@ -56,12 +56,19 @@ namespace YARG.Career.Gig
             _                       => choice.ToString()
         };
 
-        /// <summary>Moves a selection by <paramref name="delta"/>, wrapping around; 0 for an empty list.</summary>
-        public static int Move(int index, int delta, int count)
+        /// <summary>
+        /// Moves a selection by <paramref name="delta"/>; 0 for an empty list. A single press wraps around;
+        /// a <paramref name="held"/> direction stops at the ends, like YARG's own menus.
+        /// </summary>
+        public static int Move(int index, int delta, int count, bool held = false)
         {
             if (count <= 0)
             {
                 return 0;
+            }
+            if (held)
+            {
+                return Math.Clamp(index + delta, 0, count - 1);
             }
             return ((index + delta) % count + count) % count;
         }

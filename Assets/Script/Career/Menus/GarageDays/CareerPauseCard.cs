@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -247,8 +247,8 @@ namespace YARG.Career.Menus
 
             var entries = new List<NavigationScheme.Entry>
             {
-                new(MenuAction.Up, "Menu.Common.Up", () => MoveBy(-1)),
-                new(MenuAction.Down, "Menu.Common.Down", () => MoveBy(1)),
+                new(MenuAction.Up, "Menu.Common.Up", context => MoveBy(-1, context.IsRepeat)),
+                new(MenuAction.Down, "Menu.Common.Down", context => MoveBy(1, context.IsRepeat)),
                 new(MenuAction.Green, "Menu.Common.Confirm", Confirm),
             };
             if (!_failed)
@@ -287,13 +287,18 @@ namespace YARG.Career.Menus
 
         private bool InputBlocked => _failed && Time.unscaledTime - _enabledAt < FailInputDelay;
 
-        private void MoveBy(int delta)
+        private void MoveBy(int delta, bool held)
         {
             if (InputBlocked)
             {
                 return;
             }
-            _selected = PauseCardModel.Move(_selected, delta, _choices.Count);
+            int next = PauseCardModel.Move(_selected, delta, _choices.Count, held);
+            if (next == _selected)
+            {
+                return; // held at an end: no click
+            }
+            _selected = next;
             CareerSounds.Play(delta < 0 ? CareerSound.Up : CareerSound.Down);
             ShowSelection();
         }

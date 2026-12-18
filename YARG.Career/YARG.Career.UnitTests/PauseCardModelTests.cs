@@ -69,6 +69,14 @@ namespace YARG.Career.UnitTests
         }
 
         [Test]
+        public void Move_HeldStopsAtEnds()
+        {
+            Assert.That(PauseCardModel.Move(0, -1, 4, held: true), Is.EqualTo(0));
+            Assert.That(PauseCardModel.Move(3, 1, 4, held: true), Is.EqualTo(3));
+            Assert.That(PauseCardModel.Move(1, 1, 4, held: true), Is.EqualTo(2));
+        }
+
+        [Test]
         public void Move_Wraps()
         {
             Assert.That(PauseCardModel.Move(0, -1, 4), Is.EqualTo(3));
