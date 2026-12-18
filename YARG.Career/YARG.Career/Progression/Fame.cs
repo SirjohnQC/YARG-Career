@@ -72,12 +72,12 @@ namespace YARG.Career.Progression
             return (int) Math.Round(Curve(TargetStars) * songs, MidpointRounding.AwayFromZero);
         }
 
-        /// <summary>The locked venue right after a completed one (waiting on fame), or -1.</summary>
+        /// <summary>The locked venue right after an open, completed one (waiting on fame), or -1. A locked pack venue with nothing installed reads as complete, so it must be open to count.</summary>
         public static int WaitingTier(CareerSave save)
         {
             for (int n = 1; n < save.Tiers.Count; n++)
             {
-                if (!save.Tiers[n].Unlocked && CareerProgress.IsTierComplete(save.Tiers[n - 1]))
+                if (!save.Tiers[n].Unlocked && save.Tiers[n - 1].Unlocked && CareerProgress.IsTierComplete(save.Tiers[n - 1]))
                 {
                     return n;
                 }

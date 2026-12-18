@@ -119,13 +119,26 @@ namespace YARG.Career.UnitTests.Progression
             // Medium: fame needed for venue 2 equals venue 1's (venue 2 has nothing installed before it but venue 1).
             var save = PackSave(CoreDifficulty.Medium, "1.0", "1.1", "1.2", "1.3", "1.e");
             save.Tiers[1].Unlocked = true;
-            Assert.That(CareerProgress.Settle(save), Is.EqualTo(0)); // venue 0 not complete
+            Assert.That(CareerProgress.Settle(save), Is.EqualTo(0)); // venue 1 is open and complete, but no fame yet for venue 2
             Assert.That(save.Tiers[2].Unlocked, Is.False);
 
             save.Tiers[0].Songs.ForEach(s => s.Passed = true);
             save.Tiers[0].Encore.Passed = true; // complete, but zero stars: no fame
             Assert.That(CareerProgress.Settle(save), Is.EqualTo(0));
             Assert.That(save.Tiers[2].Unlocked, Is.False);
+        }
+
+        [Test]
+        public void LockedEmptyVenue_IsNotWaitingOnFame()
+        {
+            // Venue 1 is locked and all missing (so it reads as complete); venue 0 is still being played.
+            var save = PackSave(CoreDifficulty.Medium, "1.0", "1.1", "1.2", "1.3", "1.e");
+            CareerProgress.Record(save, Pass(0, "h00", 5f));
+            var outcome = CareerProgress.Record(save, Pass(0, "h01", 5f));
+            Assert.That(outcome.Fame, Is.EqualTo(FameEvent.None));
+            Assert.That(save.Tiers[1].Unlocked, Is.False);
+            Assert.That(save.Tiers[2].Unlocked, Is.False);
+            Assert.That(Fame.WaitingTier(save), Is.EqualTo(-1));
         }
 
         [Test]
