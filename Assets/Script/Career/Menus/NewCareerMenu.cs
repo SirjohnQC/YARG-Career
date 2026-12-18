@@ -35,6 +35,7 @@ namespace YARG.Career.Menus
             _bandName = null;
             // Every new career starts on the whole library; picking songs or a pack is opt-in.
             _source = SourceLibrary;
+            _look = GigNoteStyle.MyProfile;
             _returnToSongs = false;
         }
 
@@ -43,6 +44,7 @@ namespace YARG.Career.Menus
         private const int SourceCustom = 1;
         private const int SourceFirstPack = 2;
         private int _source;
+        private GigNoteStyle _look = GigNoteStyle.MyProfile;
         private IReadOnlyList<CareerPack> _packs;
         private int _packsFailed;
 
@@ -68,6 +70,7 @@ namespace YARG.Career.Menus
         private const int DifficultyRow = 1;
         private const int InstrumentRow = 2;
         private const int SongsRow = 3;
+        private const int LookRow = 4;
 
         private const float FrontTilt = -1f;
 
@@ -75,6 +78,8 @@ namespace YARG.Career.Menus
         private GarageControl _difficultyControl;
         private GarageControl _instrumentControl;
         private GarageControl _songsControl;
+        private GarageControl _lookControl;
+        private Action<int> _selectLook;
         private GarageControl _startControl;
         private TMPro.TextMeshProUGUI _bandText;
         private TMPro.TextMeshProUGUI _instrumentText;
@@ -88,12 +93,12 @@ namespace YARG.Career.Menus
 
             // Paper: two crooked sheets (decoration), with the fields on an unrotated layer above them.
             var back = GarageDays.PaperSheet(transform, 1.4f);
-            GarageDays.At(back, 74, 186, 1060, 700);
+            GarageDays.At(back, 74, 186, 1060, 720);
             _frontSheet = GarageDays.PaperSheet(transform, FrontTilt);
-            GarageDays.At(_frontSheet, 60, 175, 1070, 700);
+            GarageDays.At(_frontSheet, 60, 175, 1070, 720);
 
             var form = CareerMenus.NewRect("Form", transform);
-            GarageDays.At(form, 60, 175, 1070, 700);
+            GarageDays.At(form, 60, 175, 1070, 720);
 
             var banner = GarageDays.TitleBanner(form, "START A BAND.");
             var bannerRect = (UnityEngine.RectTransform) banner.transform.parent;
@@ -104,38 +109,49 @@ namespace YARG.Career.Menus
             GarageDays.At(scrawl.rectTransform, 760, 70, 280, 44);
             scrawl.rectTransform.localRotation = UnityEngine.Quaternion.Euler(0, 0, 5f);
 
-            GarageDays.At(GarageDays.SectionLabel(form, "BAND NAME").rectTransform, 64, 178, 600, 34);
+            GarageDays.At(GarageDays.SectionLabel(form, "BAND NAME").rectTransform, 64, 160, 600, 34);
             _bandControl = GarageControl.TextStrip(form, "Band", out _bandText);
-            GarageDays.At((UnityEngine.RectTransform) _bandControl.transform, 60, 216, 760, 84);
+            GarageDays.At((UnityEngine.RectTransform) _bandControl.transform, 60, 194, 760, 80);
 
-            GarageDays.At(GarageDays.SectionLabel(form, "DIFFICULTY").rectTransform, 64, 330, 600, 34);
+            GarageDays.At(GarageDays.SectionLabel(form, "DIFFICULTY").rectTransform, 64, 292, 600, 34);
             var difficultyNames = CareerFlow.OfferedDifficulties.Select(CareerFlow.DifficultyName).ToArray();
             _difficultyControl = GarageControl.ChoiceRow(form, "Difficulty", difficultyNames, out _selectDifficulty);
             _difficultyControl.PlaysOwnSounds = true; // each difficulty has its own guitar sound
-            GarageDays.At((UnityEngine.RectTransform) _difficultyControl.transform, 60, 368, 900, 76);
+            GarageDays.At((UnityEngine.RectTransform) _difficultyControl.transform, 60, 326, 900, 72);
 
-            GarageDays.At(GarageDays.SectionLabel(form, "INSTRUMENT").rectTransform, 64, 474, 600, 34);
+            GarageDays.At(GarageDays.SectionLabel(form, "INSTRUMENT").rectTransform, 64, 416, 460, 34);
             _instrumentControl = GarageControl.ArrowSelector(form, "Instrument", out _instrumentText);
-            GarageDays.At((UnityEngine.RectTransform) _instrumentControl.transform, 60, 512, 460, 76);
+            GarageDays.At((UnityEngine.RectTransform) _instrumentControl.transform, 60, 450, 460, 72);
 
-            GarageDays.At(GarageDays.SectionLabel(form, "SONGS").rectTransform, 564, 474, 400, 34);
+            GarageDays.At(GarageDays.SectionLabel(form, "SONGS").rectTransform, 564, 416, 160, 34);
+            // The Songs row hides two more choices behind its arrows: say so.
+            var songsTip = GarageDays.Hand(form, "Left/Right: library · my picks · packs", 24, GarageDays.Red);
+            songsTip.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
+            GarageDays.At(songsTip.rectTransform, 680, 414, 380, 36);
             _songsControl = GarageControl.ArrowSelector(form, "Songs", out _songsText);
-            GarageDays.At((UnityEngine.RectTransform) _songsControl.transform, 560, 512, 480, 76);
+            GarageDays.At((UnityEngine.RectTransform) _songsControl.transform, 560, 450, 480, 72);
             _songsText.enableAutoSizing = true;
             _songsText.fontSizeMin = 18;
             _songsText.fontSizeMax = 38;
             _songsText.characterSpacing = 2;
 
+            GarageDays.At(GarageDays.SectionLabel(form, "GIG LOOK").rectTransform, 64, 540, 600, 34);
+            _lookControl = GarageControl.ChoiceRow(form, "Gig look", GigLook.StyleLabels, out _selectLook);
+            GarageDays.At((UnityEngine.RectTransform) _lookControl.transform, 60, 574, 900, 72);
+
             // Rehearsal note (details), status and the inked progress bar at the bottom of the sheet.
             var note = GarageDays.Hand(form, "", 26, GarageDays.Brown);
             note.textWrappingMode = TMPro.TextWrappingModes.Normal;
             note.alignment = TMPro.TextAlignmentOptions.TopLeft;
-            GarageDays.At(note.rectTransform, 64, 604, 960, 64);
+            GarageDays.At(note.rectTransform, 64, 650, 960, 36);
+            note.enableAutoSizing = true;
+            note.fontSizeMin = 18;
+            note.fontSizeMax = 26;
             var status = GarageDays.Hand(form, "", 28, GarageDays.Red);
             status.alignment = TMPro.TextAlignmentOptions.MidlineRight;
-            GarageDays.At(status.rectTransform, 600, 650, 440, 40);
+            GarageDays.At(status.rectTransform, 600, 684, 440, 34);
             var progress = GarageDays.InkProgress(form, out var fill);
-            GarageDays.At(progress, 64, 668, 520, 10);
+            GarageDays.At(progress, 64, 700, 520, 10);
             UseStatusViews(status, progress, fill, note);
 
             _startControl = GarageControl.StampButton(transform, "Start", "LET'S MAKE SOME NOISE");
@@ -160,6 +176,9 @@ namespace YARG.Career.Menus
             _songsControl.OnConfirm = () => Guarded(PressSongs);
             _songsControl.OnLeft = () => Guarded(() => FlipSongs(-1));
             _songsControl.OnRight = () => Guarded(() => FlipSongs(1));
+            _lookControl.OnConfirm = () => Guarded(() => ChangeLook(1));
+            _lookControl.OnLeft = () => Guarded(() => ChangeLook(-1));
+            _lookControl.OnRight = () => Guarded(() => ChangeLook(1));
             _startControl.OnConfirm = () => Guarded(() =>
             {
                 _startControl.Stamp();
@@ -170,6 +189,7 @@ namespace YARG.Career.Menus
             AddNavigatable(_difficultyControl, "");
             AddNavigatable(_instrumentControl, "");
             AddNavigatable(_songsControl, "");
+            AddNavigatable(_lookControl, "");
             AddNavigatable(_startControl, "");
         }
 
@@ -255,12 +275,16 @@ namespace YARG.Career.Menus
             _instrumentText.text = instrument;
             _songsText.text = SongsText();
             _songsControl.OpensPage = PickOwn;
+            _selectLook((int) _look);
 
             SetDetails(_bandControl, "Your band's name. Press to rename.  ·  " + playerLine);
             SetDetails(_difficultyControl,
                 "Songs are picked from your library at this difficulty. Left/Right or press to change.  ·  " + playerLine);
             SetDetails(_instrumentControl, "Guitar or bass. Left/Right or press to change.  ·  " + playerLine);
             SetDetails(_songsControl, SongsDetails());
+            SetDetails(_lookControl, _look == GigNoteStyle.GuitarHero
+                ? "Notes and lane for this career's gigs. YARG's Circular theme is still in beta. Fine-tune it later in Settings."
+                : "Notes and lane for this career's gigs; Quickplay keeps your profile's look. Fine-tune it later in Settings.");
             SetDetails(_startControl, $"Slot {_slot}  ·  {band}  ·  {instrument} on {difficulty}  ·  {playerLine}");
         }
 
@@ -286,6 +310,14 @@ namespace YARG.Career.Menus
             Refresh();
             SelectRow(BandRow);
             _bandControl.Stamp();
+        }
+
+        private void ChangeLook(int delta)
+        {
+            int count = GigLook.StyleLabels.Count;
+            _look = (GigNoteStyle) ((((int) _look + delta) % count + count) % count);
+            Refresh();
+            _lookControl.Stamp();
         }
 
         private void ChangeInstrument(int delta)
@@ -470,11 +502,16 @@ namespace YARG.Career.Menus
         {
             string venue = pack.Venues.Count > 0 ? pack.Venues[0].Name : "first venue";
             var names = readiness.MissingFirstVenue.Select(SongName).ToArray();
+            int n = names.Length;
+            string title = n == 1 ? "1 song missing" : $"{n} songs missing";
+            string body = PackTiers.StartGateText(readiness, venue) + ":\n\n"
+                + string.Join("\n", names.Select((name, i) => $"{i + 1}.  {name}"))
+                + "\n\nPick a number to search for its chart.";
+            var buttons = names.Select((_, i) => $"Search {i + 1}").Append("Back").ToArray();
             Busy = true;
             try
             {
-                int choice = await CareerDialogs.ChoiceAsync(PackTiers.StartGateText(readiness, venue),
-                    string.Join("\n", names), Lifetime, names.Append("Back").ToArray());
+                int choice = await CareerDialogs.ChoiceAsync(title, body, Lifetime, buttons);
                 if (choice >= 0 && choice < names.Length)
                 {
                     var spellings = readiness.MissingFirstVenue[choice].Spellings;
@@ -696,6 +733,19 @@ namespace YARG.Career.Menus
                         TurnBack(Manager.PopMenu);
                     }
                     return;
+            }
+
+            if (_look != GigNoteStyle.MyProfile)
+            {
+                GigLook.SetStyle(save, _look);
+                try
+                {
+                    CareerRuntime.Service.Save(save);
+                }
+                catch (Exception e)
+                {
+                    YargLogger.LogException(e, "Career: saving the gig look failed");
+                }
             }
 
             // The career exists now: queue its intro (it pops up on the map once the manager has written it).
