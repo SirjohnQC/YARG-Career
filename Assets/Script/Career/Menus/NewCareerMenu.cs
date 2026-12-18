@@ -199,13 +199,35 @@ namespace YARG.Career.Menus
 
         protected override void OnShown()
         {
-            if (_packs == null)
-            {
-                _packs = CareerPacks.Load(out _packsFailed);
-            }
+            ReloadPacks();
             Refresh();
             SelectRow(_returnToSongs ? SongsRow : DifficultyRow);
             _returnToSongs = false;
+        }
+
+        /// <summary>
+        /// Reads the pack folder again, so a pack dropped in shows up without a restart. Keeps the selected pack
+        /// by file name; if it is gone, falls back to the whole library.
+        /// </summary>
+        private void ReloadPacks()
+        {
+            string selected = Pack?.FileName;
+            _packs = CareerPacks.Load(out _packsFailed);
+            if (_source < SourceFirstPack)
+            {
+                return;
+            }
+
+            int index = -1;
+            for (int i = 0; selected != null && i < _packs.Count; i++)
+            {
+                if (string.Equals(_packs[i].FileName, selected, StringComparison.OrdinalIgnoreCase))
+                {
+                    index = i;
+                    break;
+                }
+            }
+            _source = index >= 0 ? SourceFirstPack + index : SourceLibrary;
         }
 
         private static YargPlayer FirstHuman()

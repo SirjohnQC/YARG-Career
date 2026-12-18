@@ -72,7 +72,8 @@ encore: Artist - Title
 ```
 
 Each venue has a `venue:` line, an optional `mood:` line, four song lines and one `encore:` line. Use
-`|` to give a song more than one spelling, so it still matches if your copy is named a bit differently.
+`|` to give a song more than one spelling, so it still matches if your copy is named a bit differently. A venue
+can't list the same song twice.
 
 If you don't own a song, its spot is locked and shows search buttons for Chorus Encore, RhythmVerse
 and a web search. Install the chart later and the spot unlocks the next time you open the career.
