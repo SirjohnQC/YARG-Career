@@ -54,8 +54,11 @@ move or update.
 A pack is a ready-made tour: eight venues, each with four songs and an encore. To use one, start a
 New Career and change the **Songs** row to the pack you want.
 
-Packs are plain text files in `YARG_Data/StreamingAssets/career/packs`. Drop a new `.txt` file in that
-folder and it shows up in the Songs row the next time you open New Career. The format is simple:
+Packs are plain text files kept with your songs. The first time you open New Career, the game copies its
+packs to a `Career Packs` folder inside your first song folder (the one set in Settings), so you can edit
+them in any text editor. You can put a pack `.txt` anywhere in your song folders: any text file whose first
+line is `pack:` counts, and it shows up in the Songs row the next time you open New Career. A pack in your
+song folders replaces the game's pack of the same file name. The format is simple:
 
 ```text
 pack: My Pack
