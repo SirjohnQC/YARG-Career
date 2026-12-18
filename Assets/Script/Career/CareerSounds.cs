@@ -41,10 +41,10 @@ namespace YARG.Career
 
         private static readonly Dictionary<CareerSound, string> UiNames = new()
         {
-            { CareerSound.Up, "guitar_strings_going_up" },
-            { CareerSound.Down, "guitar_strings_going_down" },
-            { CareerSound.Left, "guitar_noise_music_left" },
-            { CareerSound.Right, "guitar_noise_music_right" },
+            { CareerSound.Up, "menu_tick" },
+            { CareerSound.Down, "menu_tick" },
+            { CareerSound.Left, "menu_tick" },
+            { CareerSound.Right, "menu_tick" },
             { CareerSound.Select, "select" },
             { CareerSound.SelectGig, "selecting_gig" },
             { CareerSound.PageTurn, "page_turn" },
@@ -207,7 +207,7 @@ namespace YARG.Career
                 var pick = MissPicker.Pick(kind, takes, Time.realtimeSinceStartupAsDouble);
                 if (pick != null)
                 {
-                    PlayFile("missing", pick);
+                    PlayFile("missing", pick, MissVolume);
                 }
                 return true;
             }
@@ -218,8 +218,11 @@ namespace YARG.Career
             }
         }
 
+        /// <summary>The miss clank's share of the SFX volume: it fires often and sat far above the song.</summary>
+        private const float MissVolume = 0.3f;
+
         /// <summary>Plays a file from the start; returns its length in seconds, or 0 when it didn't play.</summary>
-        private static double PlayFile(string folder, string name)
+        private static double PlayFile(string folder, string name, float gain = 1f)
         {
             try
             {
@@ -228,7 +231,7 @@ namespace YARG.Career
                 {
                     return 0;
                 }
-                mixer.SetVolume(SettingsManager.Settings.SfxVolume.Value);
+                mixer.SetVolume(SettingsManager.Settings.SfxVolume.Value * gain);
                 mixer.SetPosition(0);
                 mixer.Play();
                 return mixer.Length;

@@ -26,7 +26,7 @@ namespace YARG.Career.Menus
         private int _slot = 1;
         private string _bandName;
         private Instrument _instrument = Instrument.FiveFretGuitar;
-        private Difficulty _difficulty = Difficulty.Expert;
+        private Difficulty _difficulty = Difficulty.Medium;
 
         /// <summary>Sets the (empty) slot the career goes in. Call before pushing the menu.</summary>
         public void SetSlot(int slot)
