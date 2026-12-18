@@ -47,6 +47,21 @@ namespace YARG.Gameplay.HUD
 
         public bool IsOpen => _openMenus.Count > 0;
 
+        // CAREER: the song banner (the manager's child holding the song title), hidden while a career pause card
+        // shows the song itself
+        public GameObject CareerSongHeader
+        {
+            get
+            {
+                var t = _songText != null ? _songText.transform : null;
+                while (t != null && t.parent != transform)
+                {
+                    t = t.parent;
+                }
+                return t != null ? t.gameObject : null;
+            }
+        }
+
         protected override void GameplayAwake()
         {
             // Convert to dictionary with "Menu" as key

@@ -315,6 +315,9 @@ namespace YARG.Career
                     YargLogger.LogWarning($"Career: pause control \"{name}\" not found in {menu.name}; was it renamed?");
                 }
             }
+
+            // The Garage Days card replaces the pause and fail menus' look and controls.
+            YARG.Career.Menus.CareerPauseCard.Attach(menu);
         }
 
         private static void Relabel(Transform t, string text)

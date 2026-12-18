@@ -19,6 +19,12 @@ namespace YARG.Gameplay.HUD
 
         protected virtual void OnEnable()
         {
+            // CAREER: the career pause card owns the controls
+            if (YARG.Career.Menus.CareerPauseCard.Handles(gameObject))
+            {
+                return;
+            }
+
             Navigator.Instance.PushScheme(new NavigationScheme(new()
             {
                 NavigationScheme.Entry.NavigateSelect,
@@ -30,6 +36,12 @@ namespace YARG.Gameplay.HUD
 
         protected virtual void OnDisable()
         {
+            // CAREER: the career pause card owns the controls
+            if (YARG.Career.Menus.CareerPauseCard.Handles(gameObject))
+            {
+                return;
+            }
+
             Navigator.Instance.PopScheme();
         }
 

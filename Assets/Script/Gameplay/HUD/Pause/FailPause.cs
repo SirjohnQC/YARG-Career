@@ -13,6 +13,12 @@ namespace YARG.Gameplay.HUD
 
         protected override void OnEnable()
         {
+            // CAREER: the career fail card owns the controls
+            if (YARG.Career.Menus.CareerPauseCard.Handles(gameObject))
+            {
+                return;
+            }
+
             HandleNavigationScheme();
         }
 
