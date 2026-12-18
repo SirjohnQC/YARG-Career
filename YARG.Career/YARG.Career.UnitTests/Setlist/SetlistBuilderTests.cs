@@ -228,9 +228,10 @@ namespace YARG.Career.UnitTests.Setlist
             Assert.That(tier.Songs.Any(s => s.SongHash == unused[0]), Is.False);
         }
 
-        private static CareerSave RerollSave(List<ScoredSong> songs)
+        /// <summary>Easy by default: one free reroll per spot, no fame. Medium and up pay fame (FameRerollTests).</summary>
+        private static CareerSave RerollSave(List<ScoredSong> songs, YARG.Core.Difficulty difficulty = YARG.Core.Difficulty.Easy)
         {
-            var save = new CareerSave { Seed = 11, Difficulty = YARG.Core.Difficulty.Medium };
+            var save = new CareerSave { Seed = 11, Difficulty = difficulty };
             save.Tiers = SetlistBuilder.Build(songs, Defs(), save.Seed);
             return save;
         }
@@ -359,29 +360,63 @@ namespace YARG.Career.UnitTests.Setlist
         }
 
         [Test]
-        public void Reroll_PassedEncore_WaitingVenueCanStillOpen()
+        public void Reroll_Medium_ChargesRisingFameUntilSpareRunsOut()
         {
             var songs = Songs(60);
-            var save = RerollSave(songs);
-            ClearTier(save, 0, 1f); // walled: 5 × 1 = 5 fame, needs 170
-            Assert.That(save.Tiers[1].Unlocked, Is.False);
-            Assert.That(Fame.WaitingTier(save), Is.EqualTo(1));
+            var save = RerollSave(songs, YARG.Core.Difficulty.Medium);
+            ClearTier(save, 0, 5f); // 5 spots x 100 = 500 fame; venue 1 opens
+            Assert.That(save.Tiers[1].Unlocked, Is.True);
+            Assert.That(Fame.Spare(save), Is.EqualTo(500 - Fame.Required(save, 2)));
+            Assert.That(Fame.Spare(save), Is.EqualTo(157));
+            var slot = save.Tiers[1].Songs[0];
             var lib = new HashSet<string>(songs.Select(x => x.Hash));
 
-            Assert.That(SetlistBuilder.Reroll(save, 0, save.Tiers[0].Encore, lib, songs, new Random(1)), Is.True);
-            Assert.That(Fame.WaitingTier(save), Is.EqualTo(1));
+            Assert.That(SetlistBuilder.Reroll(save, 1, slot, lib, songs, new Random(1)), Is.True);
+            Assert.That(save.FameSpent, Is.EqualTo(50));
+            Assert.That(slot.Rerolls, Is.EqualTo(1));
+            Assert.That(slot.Rerolled, Is.True);
 
-            AttemptOutcome last = default;
-            foreach (var song in save.Tiers[0].Songs.ToList())
-            {
-                last = Play(save, 0, song, 5f);
-                if (last.Fame == FameEvent.Reached)
-                {
-                    break;
-                }
-            }
-            Assert.That(last.Fame, Is.EqualTo(FameEvent.Reached));
-            Assert.That(save.Tiers[1].Unlocked, Is.True);
+            Assert.That(SetlistBuilder.Reroll(save, 1, slot, lib, songs, new Random(2)), Is.True);
+            Assert.That(save.FameSpent, Is.EqualTo(150));
+            Assert.That(slot.Rerolls, Is.EqualTo(2));
+            Assert.That(Fame.Spare(save), Is.EqualTo(7));
+
+            string kept = slot.SongHash;
+            Assert.That(SetlistBuilder.Reroll(save, 1, slot, lib, songs, new Random(3)), Is.False); // 150 > 7
+            Assert.That(slot.SongHash, Is.EqualTo(kept));
+            Assert.That(save.FameSpent, Is.EqualTo(150));
+            Assert.That(slot.Rerolls, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Reroll_Medium_WalledBand_Refused()
+        {
+            var songs = Songs(60);
+            var save = RerollSave(songs, YARG.Core.Difficulty.Medium);
+            ClearTier(save, 0, 1f); // walled: next venue not reached, no spare fame
+            Assert.That(Fame.WaitingTier(save), Is.EqualTo(1));
+            var slot = save.Tiers[0].Encore;
+            string old = slot.SongHash;
+            var lib = new HashSet<string>(songs.Select(x => x.Hash));
+
+            Assert.That(SetlistBuilder.Reroll(save, 0, slot, lib, songs, new Random(1)), Is.False);
+            Assert.That(slot.SongHash, Is.EqualTo(old));
+            Assert.That(save.FameSpent, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Reroll_NoCandidate_ChargesNothing()
+        {
+            var songs = Songs(60);
+            var save = RerollSave(songs, YARG.Core.Difficulty.Medium);
+            ClearTier(save, 0, 5f);
+            var used = All(save.Tiers).Select(x => x.SongHash).ToHashSet();
+            var eligible = songs.Where(x => used.Contains(x.Hash)).ToList();
+            var slot = save.Tiers[1].Songs[0];
+
+            Assert.That(SetlistBuilder.Reroll(save, 1, slot, used, eligible, new Random(1)), Is.False);
+            Assert.That(save.FameSpent, Is.EqualTo(0));
+            Assert.That(slot.Rerolls, Is.EqualTo(0));
         }
     }
 }

@@ -32,6 +32,9 @@ namespace YARG.Career.Model
         /// <summary>The band's voice for spoken lines; see <see cref="CareerVoice"/>. Old saves load as male.</summary>
         public string Voice = CareerVoice.Male;
 
+        /// <summary>Fame spent on rerolls; it comes off the band's fame. 0 on older saves.</summary>
+        public int FameSpent;
+
         /// <summary>The career pack this career was built from; null = a stock (random setlist) career.</summary>
         public string? PackName;
 

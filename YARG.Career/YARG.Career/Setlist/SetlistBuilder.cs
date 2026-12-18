@@ -104,10 +104,17 @@ namespace YARG.Career.Setlist
             return replaced;
         }
 
-        /// <summary>True while this setlist spot still has its one reroll. Pack careers never reroll.</summary>
+        /// <summary>
+        /// True when this setlist spot may be rerolled at all: Medium and up as often as the band can pay fame
+        /// (see <see cref="Fame.CanAffordReroll"/>), Easy once per spot. Pack careers never reroll.
+        /// </summary>
         public static bool CanReroll(CareerSave save, int tierIndex, TierSong slot)
         {
-            return slot != null && !save.IsPack && !slot.Rerolled && tierIndex >= 0 && tierIndex < save.Tiers.Count;
+            if (slot == null || save.IsPack || tierIndex < 0 || tierIndex >= save.Tiers.Count)
+            {
+                return false;
+            }
+            return Fame.Applies(save) || !slot.Rerolled;
         }
 
         /// <summary>
@@ -118,10 +125,11 @@ namespace YARG.Career.Setlist
         public static bool Reroll(CareerSave save, int tierIndex, TierSong slot, ISet<string> libraryHashes,
             IReadOnlyList<ScoredSong> eligible, Random rng)
         {
-            if (!CanReroll(save, tierIndex, slot))
+            if (!CanReroll(save, tierIndex, slot) || !Fame.CanAffordReroll(save, slot))
             {
                 return false;
             }
+            int cost = Fame.RerollCost(save, slot);
 
             var pick = PickCandidate(TierPool(eligible, save.Seed, tierIndex, save.Tiers.Count), UsedHashes(save), libraryHashes, rng);
             if (pick == null)
@@ -141,7 +149,9 @@ namespace YARG.Career.Setlist
 
             Overwrite(slot, pick);
             slot.Passed = false;
+            slot.Rerolls = Math.Max(slot.Rerolls, slot.Rerolled ? 1 : 0) + 1;
             slot.Rerolled = true; // the new song keeps the old one's spot in the list
+            save.FameSpent += cost;
             return true;
         }
 

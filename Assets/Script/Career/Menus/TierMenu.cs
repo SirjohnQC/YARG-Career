@@ -471,10 +471,7 @@ namespace YARG.Career.Menus
                 float exact = Fame.BestStars(song);
                 details += $"\nBest exact: {exact:0.00} stars = {Fame.SongFame(exact)} fame";
             }
-            if (song.Rerolled)
-            {
-                details += "\nRerolled (no reroll left)";
-            }
+            details += RerollLine(song);
             if (song.StandIn && song.Spellings != null && song.Spellings.Count > 0)
             {
                 details += $"\nStand-in for {song.Spellings[0].Title} — {song.Spellings[0].Artist}: "
@@ -555,6 +552,21 @@ namespace YARG.Career.Menus
             }
         }
 
+        /// <summary>The song details' reroll line: what the next one costs (Medium and up), or that Easy's one is used.</summary>
+        private string RerollLine(TierSong song)
+        {
+            if (_save.IsPack)
+            {
+                return "";
+            }
+            if (!Fame.Applies(_save))
+            {
+                return song.Rerolled ? "\nRerolled (no reroll left)" : "";
+            }
+            string done = song.Rerolls > 1 ? $"Rerolled {song.Rerolls} times · " : song.Rerolled ? "Rerolled · " : "";
+            return $"\n{done}Reroll: {Fame.RerollCost(_save, song)} fame ({Fame.Spare(_save)} spare)";
+        }
+
         private void RerollSelected()
         {
             if (Busy || _launching)
@@ -578,12 +590,29 @@ namespace YARG.Career.Menus
             {
                 if (!SetlistBuilder.CanReroll(_save, _tier, song))
                 {
-                    await CareerDialogs.MessageAsync("Already rerolled", "Each song spot gets one reroll.", ct);
+                    await CareerDialogs.MessageAsync("Already rerolled", "On Easy, each song spot gets one reroll.", ct);
+                    return;
+                }
+
+                int cost = Fame.RerollCost(_save, song);
+                int fame = song.Passed && Fame.Applies(_save) ? Fame.SongFame(Fame.BestStars(song)) : 0;
+                int spare = Fame.Spare(_save);
+                if (!Fame.CanAffordReroll(_save, song))
+                {
+                    string lost = fame > 0 ? $", plus the {fame} fame this song earned" : "";
+                    string why = Fame.NextGoalTier(_save) >= 0
+                        ? $"You have {spare} spare fame (fame over what the next venue needs)."
+                        : $"You have {spare} fame.";
+                    await CareerDialogs.MessageAsync("Not enough fame",
+                        $"Rerolling this spot costs {cost} fame{lost}. {why} Play songs better to earn more.", ct);
                     return;
                 }
 
                 string text = $"{song.Title} will be swapped for another song of the same difficulty.";
-                int fame = song.Passed && Fame.Applies(_save) ? Fame.SongFame(Fame.BestStars(song)) : 0;
+                if (cost > 0)
+                {
+                    text += $" It costs {cost} fame (you have {spare} spare).";
+                }
                 if (fame > 0)
                 {
                     text += $" Its {fame} fame goes with it.";

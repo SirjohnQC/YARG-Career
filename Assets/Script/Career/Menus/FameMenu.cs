@@ -145,6 +145,11 @@ namespace YARG.Career.Menus
 
             int fame = Progression.Fame.BandFame(_save);
             _total.text = fame.ToString();
+            if (_save.FameSpent > 0)
+            {
+                // Spent fame is gone from the total; say where it went.
+                _total.text = $"<size=22%><color=#87735B>{_save.FameSpent} spent on rerolls</color></size>  {fame}";
+            }
             _meter.Show(_save);
 
             BuildLedger();

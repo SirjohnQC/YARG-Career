@@ -402,6 +402,7 @@ namespace YARG.Career.UnitTests
             var (svc, _, _) = Make(40);
             var pool = Pool(16, 39);
             var (_, save) = await CreateWithPool(svc, pool);
+            save.Difficulty = YARG.Core.Difficulty.Easy; // a free reroll: this test is about the pool, not fame
             var slot = save.Tiers[0].Songs[0];
 
             bool changed = await svc.RerollAsync(save, 0, slot, null, CancellationToken.None);
@@ -433,6 +434,7 @@ namespace YARG.Career.UnitTests
             var (svc, _, lib) = Make(20);
             var (_, save) = await Create(svc);
             Assert.That(save.SongPool, Is.Null);
+            save.Difficulty = YARG.Core.Difficulty.Easy; // a free reroll: this test is about the pool, not fame
             lib.Songs = Songs(40);
             lib.Hashes = new HashSet<string>(lib.Songs.Select(s => s.Hash));
             var slot = save.Tiers[3].Songs[0];

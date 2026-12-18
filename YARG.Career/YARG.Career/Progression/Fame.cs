@@ -37,7 +37,14 @@ namespace YARG.Career.Progression
             return Math.Max(s.BestExactStars, s.BestStars);
         }
 
+        /// <summary>The band's fame: everything earned, less what was spent on rerolls.</summary>
         public static int BandFame(CareerSave save)
+        {
+            return Math.Max(0, Earned(save) - save.FameSpent);
+        }
+
+        /// <summary>Fame earned by every song's best result, before any spending.</summary>
+        public static int Earned(CareerSave save)
         {
             int total = 0;
             foreach (var tier in save.Tiers)
@@ -129,6 +136,42 @@ namespace YARG.Career.Progression
             if (ratio < 1.2f) return "solid";
             if (ratio < 1.6f) return "buzzing";
             return "hot";
+        }
+
+        /// <summary>What one reroll of a spot costs: free on Easy (no fame there), else 50, 100, 150... per spot.</summary>
+        public static int RerollCost(CareerSave save, TierSong slot)
+        {
+            if (!Applies(save))
+            {
+                return 0;
+            }
+            int done = Math.Max(slot.Rerolls, slot.Rerolled ? 1 : 0);
+            return RerollStep * (done + 1);
+        }
+
+        public const int RerollStep = 50;
+
+        /// <summary>Fame above what the next locked venue needs (all of it once every venue is open); never negative.</summary>
+        public static int Spare(CareerSave save)
+        {
+            int goal = NextGoalTier(save);
+            int need = goal >= 0 ? Required(save, goal) : 0;
+            return Math.Max(0, BandFame(save) - need);
+        }
+
+        /// <summary>
+        /// True when the band can pay for a reroll of <paramref name="slot"/> from spare fame, after the old song's
+        /// fame goes too: a reroll never costs a booking. Always true on Easy.
+        /// </summary>
+        public static bool CanAffordReroll(CareerSave save, TierSong slot)
+        {
+            int cost = RerollCost(save, slot);
+            if (cost == 0)
+            {
+                return true;
+            }
+            int lost = SongFame(BestStars(slot));
+            return Spare(save) - lost >= cost;
         }
 
         /// <summary>A passed song still under four stars: worth replaying for fame.</summary>

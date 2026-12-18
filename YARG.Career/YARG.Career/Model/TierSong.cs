@@ -18,8 +18,11 @@ namespace YARG.Career.Model
         /// <summary>Best fractional stars (e.g. 3.87); 0 on saves made before fame, which fall back to BestStars.</summary>
         public float BestExactStars;
 
-        /// <summary>True once this setlist spot has used its one reroll.</summary>
+        /// <summary>True once this setlist spot has been rerolled (on Easy, its one reroll is used).</summary>
         public bool Rerolled;
+
+        /// <summary>How many times this spot was rerolled; each paid reroll costs more fame. 0 on older saves.</summary>
+        public int Rerolls;
 
         /// <summary>A pack spot's accepted spellings, for re-matching; null on non-pack saves.</summary>
         public List<PackSpelling>? Spellings;

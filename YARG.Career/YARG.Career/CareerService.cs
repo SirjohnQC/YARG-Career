@@ -197,7 +197,7 @@ namespace YARG.Career
             return replaced;
         }
 
-        /// <summary>Uses <paramref name="slot"/>'s one reroll; saves when a new song was picked.</summary>
+        /// <summary>Rerolls <paramref name="slot"/> (paying fame on Medium and up); saves when a new song was picked.</summary>
         public async Task<bool> RerollAsync(CareerSave s, int tierIndex, TierSong slot, IProgress<float> progress, CancellationToken ct)
         {
             if (!SetlistBuilder.CanReroll(s, tierIndex, slot))

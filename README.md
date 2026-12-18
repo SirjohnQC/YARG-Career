@@ -25,8 +25,9 @@
   [Ollama](https://ollama.com) installed, the lines are written live by a local AI; without it, the
   manager still talks.
 - **Fame.** Every star you earn adds to your band's fame, and bigger venues want more of it. A fame page
-  shows where your fame came from and which songs still have the most to give. Don't like a song? Reroll it. To open
-  the fame page, click the red **FAME** tag on the tour map or press Blue.
+  shows where your fame came from and which songs still have the most to give. Don't like a song? Reroll it
+  with spare fame (fame beyond what the next venue needs): 50 for a spot's first reroll, then 100, 150... On Easy
+  each spot gets one free reroll. To open the fame page, click the red **FAME** tag on the tour map or press Blue.
 - **A gig report after every song**, with your score, stars, fame gained, and a NEW BEST stamp when you
   beat your record.
 - **A scrapbook look.** Torn paper, Polaroids, tape and rubber stamps, with page-turn transitions and
