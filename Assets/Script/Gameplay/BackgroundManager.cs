@@ -174,6 +174,26 @@ namespace YARG.Gameplay
             }
 #endif
 
+            if (VenueLoader.UseBuiltInGarage())
+            {
+                _type = BackgroundType.Yarground;
+                _source = VenueSource.Global;
+                _backgroundDimmer.color = _backgroundDimmer.color.WithAlpha(1 - SettingsManager.Settings.SongBackgroundOpacity.Value);
+                ShowVenue();
+                var root = new GameObject("Garage");
+                _bundleBackgroundManager = root.AddComponent<BundleBackgroundManager>();
+                var garage = root.AddComponent<GarageVenue>();
+                var camera = garage.Build(GameManager, GarageVenue.FindBand(PathHelper.VenuePath));
+                camera.gameObject.AddComponent<VenueCameraRenderer>();
+                Destroy(_videoPlayer.targetCamera.gameObject);
+                if (_bundleBackgroundManager.Bundle != null)
+                {
+                    await LoadCustomCharacter(root);
+                    root.AddComponent<CharacterManager>().Initialize(root);
+                }
+                return;
+            }
+
             using var result = VenueLoader.GetVenue(GameManager.Song, out _source);
             if (result == null)
             {

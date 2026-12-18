@@ -69,7 +69,7 @@ namespace YARG.Venue
 
 #nullable enable
         // CAREER: returns the active career tier's venue, or null to fall through
-        private static BackgroundResult? TryLoadCareerVenue()
+        private static string? CareerPath()
 #nullable disable
         {
             if (!CareerSession.Active || CareerRuntime.Tiers == null)
@@ -90,6 +90,20 @@ namespace YARG.Venue
             }
 
             string path = Path.Combine(VenueFolder, venueFile);
+            return path;
+        }
+
+        public static bool UseBuiltInGarage()
+        {
+            string path = CareerPath();
+            return Path.GetFileName(path) == "career_garage.yarground" && !File.Exists(path);
+        }
+
+#nullable enable
+        private static BackgroundResult? TryLoadCareerVenue()
+#nullable disable
+        {
+            string path = CareerPath();
             if (!File.Exists(path))
             {
                 return null;

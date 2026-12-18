@@ -159,12 +159,14 @@ namespace YARG.Venue.Characters
             GameManager.SetVenueCharacterManager(this);
         }
 
-        public void Initialize()
+        public void Initialize() => Initialize(_venue);
+
+        public void Initialize(GameObject venue)
         {
             // Find all the characters in the venue, done here because OnChartLoaded can get called before any
             // replacement characters are loaded.
             _characters.Clear();
-            var venueCharacters = _venue.GetComponentsInChildren<VenueCharacter>(false);
+            var venueCharacters = venue.GetComponentsInChildren<VenueCharacter>(false);
 
             foreach (var character in venueCharacters)
             {
